@@ -83,6 +83,7 @@ Component calendarDesktopMonthGrid({
   required DateTime visibleMonth,
   required DateTime selectedDate,
   required Map<String, List<CalendarEvent>> eventsByDay,
+  Map<String, String> streakStateByDay = const {},
   required ValueChanged<DateTime> onSelectDate,
   required ValueChanged<DateTime> onCreateOnDay,
   required ValueChanged<CalendarEvent> onOpenEvent,
@@ -110,6 +111,9 @@ Component calendarDesktopMonthGrid({
                   inMonth: days[w * 7 + d].month == visibleMonth.month && days[w * 7 + d].year == visibleMonth.year,
                   isToday: calendarDayKey(days[w * 7 + d]) == todayKey,
                   isSelected: calendarDayKey(days[w * 7 + d]) == selectedKey,
+                  streakState: days[w * 7 + d].month == visibleMonth.month && days[w * 7 + d].year == visibleMonth.year
+                      ? streakStateByDay[calendarDayKey(days[w * 7 + d])]
+                      : null,
                   sessions: days[w * 7 + d].month == visibleMonth.month && days[w * 7 + d].year == visibleMonth.year
                       ? (eventsByDay[calendarDayKey(days[w * 7 + d])] ?? const [])
                       : const [],
@@ -128,6 +132,7 @@ Component _fullDayCell({
   required bool inMonth,
   required bool isToday,
   required bool isSelected,
+  String? streakState,
   required List<CalendarEvent> sessions,
   required VoidCallback onSelect,
   required VoidCallback onCreate,
@@ -138,6 +143,8 @@ Component _fullDayCell({
     if (!inMonth) 'is-outside',
     if (isToday) 'is-today',
     if (isSelected) 'is-selected',
+    if (streakState == 'studied') 'is-studied',
+    if (streakState == 'missed') 'is-missed',
   ].join(' ');
   const maxShown = 3;
   final overflow = sessions.length > maxShown;

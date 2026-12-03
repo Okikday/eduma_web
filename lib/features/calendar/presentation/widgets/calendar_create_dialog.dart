@@ -9,6 +9,8 @@ import '../../../main/data/main_space.dart';
 import '../../../main/logic/main_actions.dart';
 import '../../../main/presentation/widgets/main_home_icons.dart';
 import '../../../main/presentation/widgets/web_dialog_helper.dart';
+import '../../../space/data/space_detail_models.dart';
+import '../../../space/logic/space_detail_actions.dart';
 import '../../logic/calendar_actions.dart';
 
 /// Native modal `<dialog>` for scheduling a new event (`POST /events`).
@@ -16,6 +18,7 @@ class CalendarCreateDialog extends StatefulComponent {
   const CalendarCreateDialog({
     required this.open,
     required this.initialDate,
+    this.initialSpaceId,
     this.editingEvent,
     required this.onClose,
     required this.onCreated,
@@ -24,6 +27,7 @@ class CalendarCreateDialog extends StatefulComponent {
 
   final bool open;
   final DateTime initialDate;
+  final String? initialSpaceId;
   final CalendarEvent? editingEvent;
   final VoidCallback onClose;
   final ValueChanged<CalendarEvent?> onCreated;
@@ -34,6 +38,15 @@ class CalendarCreateDialog extends StatefulComponent {
 
 class _CalendarCreateDialogState extends State<CalendarCreateDialog> {
   static const _dialogId = 'eduma-create-event-dialog';
+  static const _weekdayButtons = <(int, String)>[
+    (1, 'M'),
+    (2, 'T'),
+    (3, 'W'),
+    (4, 'T'),
+    (5, 'F'),
+    (6, 'S'),
+    (7, 'S'),
+  ];
 
   String _title = '';
   String _subject = '';
@@ -42,8 +55,12 @@ class _CalendarCreateDialogState extends State<CalendarCreateDialog> {
   String _startTimeValue = '09:00';
   String _endTimeValue = '10:00';
   String _spaceId = '';
+  String _resourceId = '';
   List<MainSpace> _spaces = const [];
+  List<SpacePage> _spacePages = const [];
   CalendarRecurrenceFrequency _repeat = .none;
+  Set<int> _daysOfWeek = const {};
+  String _untilValue = '';
   bool _submitting = false;
   String? _error;
 
@@ -67,20 +84,27 @@ class _CalendarCreateDialogState extends State<CalendarCreateDialog> {
           _dateValue = calendarDayKey(editing.startTime);
           _startTimeValue = _clockValue(editing.startTime);
           _endTimeValue = _clockValue(editing.endTime);
-          _spaceId = editing.spaceId ?? '';
+          _spaceId = editing.spaceId ?? (component.initialSpaceId ?? '');
+          _resourceId = editing.resourceId ?? '';
           _repeat = editing.recurrence?.frequency ?? .none;
+          _daysOfWeek = editing.recurrence?.daysOfWeek ?? const {};
+          _untilValue = editing.recurrence?.until == null ? '' : calendarDayKey(editing.recurrence!.until!);
         } else {
           _title = '';
           _subject = '';
           _description = '';
           _syncInitialDate();
-          _spaceId = '';
+          _spaceId = component.initialSpaceId ?? '';
+          _resourceId = '';
           _repeat = .none;
+          _daysOfWeek = {component.initialDate.weekday};
+          _untilValue = '';
         }
         _submitting = false;
         _error = null;
       });
       unawaited(_ensureSpacesLoaded());
+      if (_spaceId.isNotEmpty) unawaited(_loadSpacePages(_spaceId));
     }
     WebDialogHelper.syncOpen(_dialogId, component.open);
   }
@@ -94,6 +118,26 @@ class _CalendarCreateDialogState extends State<CalendarCreateDialog> {
     try {
       final page = await MainActions.loadSpaces(page: 1);
       if (mounted) setState(() => _spaces = page.spaces);
+    } catch (_) {}
+  }
+
+  Future<void> _loadSpacePages(String spaceId) async {
+    if (spaceId.trim().isEmpty) {
+      setState(() => _spacePages = const []);
+      return;
+    }
+    final cached = EdumaMemoryCache.instance.spaces[spaceId];
+    if (cached != null) {
+      setState(() => _spacePages = cached.pages.where((page) => !page.isArchived).toList());
+      return;
+    }
+    final session = MainActions.currentSession;
+    if (session == null) return;
+    try {
+      final bundle = await SpaceDetailActions.loadSpace(session, spaceId);
+      if (!mounted || _spaceId != spaceId) return;
+      EdumaMemoryCache.instance.spaces[spaceId] = bundle;
+      setState(() => _spacePages = bundle.pages.where((page) => !page.isArchived).toList());
     } catch (_) {}
   }
 
@@ -145,14 +189,23 @@ class _CalendarCreateDialogState extends State<CalendarCreateDialog> {
     });
 
     try {
+      final untilDate = _untilValue.trim().isEmpty ? null : DateTime.tryParse(_untilValue.trim());
       final input = CreateCalendarEventInput(
         title: cleanTitle,
         subject: _subject,
         description: _description,
         startTime: start,
         endTime: end,
-        recurrence: _repeat == .none ? null : CalendarEventRecurrence(frequency: _repeat),
+        recurrence: _repeat == .none
+            ? null
+            : CalendarEventRecurrence(
+                frequency: _repeat,
+                daysOfWeek: _repeat == .weekly ? _daysOfWeek : const {},
+                until: untilDate,
+              ),
         spaceId: _spaceId.trim().isEmpty ? null : _spaceId.trim(),
+        resourceId: _resourceId.trim().isEmpty ? null : _resourceId.trim(),
+        resourceType: _resourceId.trim().isEmpty ? null : 'page',
       );
       final editing = component.editingEvent;
       final saved = editing != null
@@ -304,10 +357,32 @@ class _CalendarCreateDialogState extends State<CalendarCreateDialog> {
                   id: 'eduma-event-space',
                   classes: 'eduma-modal__input',
                   disabled: _submitting,
-                  onChange: (values) => setState(() => _spaceId = values.isEmpty ? '' : values.first),
+                  onChange: (values) {
+                    final next = values.isEmpty ? '' : values.first;
+                    setState(() {
+                      _spaceId = next;
+                      _resourceId = '';
+                    });
+                    unawaited(_loadSpacePages(next));
+                  },
                   [
                     option(value: '', selected: _spaceId.isEmpty, [.text('Personal / None')]),
                     for (final s in _spaces) option(value: s.id, selected: _spaceId == s.id, [.text(s.title)]),
+                  ],
+                ),
+              ]),
+            if (_spaceId.isNotEmpty && _spacePages.isNotEmpty)
+              div(classes: 'eduma-modal__field', [
+                label(htmlFor: 'eduma-event-resource', [.text('Linked page (optional)')]),
+                select(
+                  id: 'eduma-event-resource',
+                  classes: 'eduma-modal__input',
+                  disabled: _submitting,
+                  onChange: (values) => setState(() => _resourceId = values.isEmpty ? '' : values.first),
+                  [
+                    option(value: '', selected: _resourceId.isEmpty, [.text('None')]),
+                    for (final pg in _spacePages)
+                      option(value: pg.id, selected: _resourceId == pg.id, [.text(pg.title)]),
                   ],
                 ),
               ]),
@@ -323,6 +398,37 @@ class _CalendarCreateDialogState extends State<CalendarCreateDialog> {
                   ),
               ]),
             ]),
+            if (_repeat == .weekly)
+              div(classes: 'eduma-modal__field', [
+                label([.text('Repeat on days')]),
+                div(classes: 'eduma-cal-weekday-circles', [
+                  for (final entry in _weekdayButtons)
+                    button(
+                      type: ButtonType.button,
+                      classes: _daysOfWeek.contains(entry.$1)
+                          ? 'eduma-cal-weekday-circle is-active'
+                          : 'eduma-cal-weekday-circle',
+                      onClick: () => setState(() {
+                        final next = {..._daysOfWeek};
+                        if (!next.add(entry.$1)) next.remove(entry.$1);
+                        _daysOfWeek = next;
+                      }),
+                      [.text(entry.$2)],
+                    ),
+                ]),
+              ]),
+            if (_repeat != .none)
+              div(classes: 'eduma-modal__field', [
+                label(htmlFor: 'eduma-event-until', [.text('Repeat until (optional)')]),
+                input<String>(
+                  id: 'eduma-event-until',
+                  classes: 'eduma-modal__input',
+                  type: InputType.date,
+                  value: _untilValue,
+                  disabled: _submitting,
+                  onInput: (value) => setState(() => _untilValue = value),
+                ),
+              ]),
             div(classes: 'eduma-modal__field', [
               label(htmlFor: 'eduma-event-notes', [.text('Notes (optional)')]),
               textarea(

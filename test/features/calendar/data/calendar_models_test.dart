@@ -77,5 +77,24 @@ void main() {
       expect(style0, equals(style5));
       expect(style0.fill, '#b6dcfe');
     });
+
+    test('CalendarEventRecurrence parses and serializes daysOfWeek, interval, and until', () {
+      final parsed = CalendarEventRecurrence.fromMap({
+        'frequency': 'weekly',
+        'daysOfWeek': [3, 1, 5],
+        'until': '2026-12-15',
+        'interval': 2,
+      });
+      expect(parsed, isNotNull);
+      expect(parsed!.isRecurring, isTrue);
+      expect(parsed.label, 'Weekly');
+      expect(parsed.daysOfWeek, {1, 3, 5});
+
+      final serialized = parsed.toMap();
+      expect(serialized['frequency'], 'weekly');
+      expect(serialized['interval'], 2);
+      expect(serialized['daysOfWeek'], [1, 3, 5]);
+      expect(serialized['until'], '2026-12-15');
+    });
   });
 }

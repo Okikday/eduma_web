@@ -133,6 +133,8 @@ class CreateCalendarEventInput {
     required this.endTime,
     this.recurrence,
     this.spaceId,
+    this.resourceId,
+    this.resourceType,
   });
 
   static const legacyCategory = 'literature';
@@ -144,18 +146,20 @@ class CreateCalendarEventInput {
   final DateTime endTime;
   final CalendarEventRecurrence? recurrence;
   final String? spaceId;
+  final String? resourceId;
+  final String? resourceType;
 
   Map<String, Object?> toMap() => {
     if (subject != null && subject!.trim().isNotEmpty) 'subject': subject!.trim(),
     'title': title.trim(),
-    if (description != null && description!.trim().isNotEmpty)
-      'description': description!.trim(),
+    if (description != null && description!.trim().isNotEmpty) 'description': description!.trim(),
     'startTime': startTime.toUtc().toIso8601String(),
     'endTime': endTime.toUtc().toIso8601String(),
     'category': legacyCategory,
-    if (recurrence != null && recurrence!.isRecurring)
-      'recurrence': recurrence!.toMap(),
+    if (recurrence != null && recurrence!.isRecurring) 'recurrence': recurrence!.toMap(),
     if (spaceId != null && spaceId!.trim().isNotEmpty) 'spaceId': spaceId!.trim(),
+    if (resourceId != null && resourceId!.trim().isNotEmpty) 'resourceId': resourceId!.trim(),
+    if (resourceType != null && resourceType!.trim().isNotEmpty) 'resourceType': resourceType!.trim(),
   };
 }
 

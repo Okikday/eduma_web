@@ -1,5 +1,8 @@
+import 'dart:js_interop';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
+import 'package:web/web.dart' as web;
 
 import '../../../../core/presentation/eduma_icons.dart';
 import '../../../../core/presentation/eduma_link.dart';
@@ -125,10 +128,51 @@ Component _browseEventRow(CalendarEvent event, {required VoidCallback onTap}) {
   ]);
 }
 
+/// Downloads a standard `.ics` calendar file for [event] in the browser.
+void downloadCalendarEventIcs(CalendarEvent event) {
+  String fmtUtc(DateTime dt) {
+    final u = dt.toUtc();
+    return '${u.year.toString().padLeft(4, '0')}'
+        '${u.month.toString().padLeft(2, '0')}'
+        '${u.day.toString().padLeft(2, '0')}T'
+        '${u.hour.toString().padLeft(2, '0')}'
+        '${u.minute.toString().padLeft(2, '0')}'
+        '${u.second.toString().padLeft(2, '0')}Z';
+  }
+
+  String esc(String s) =>
+      s.replaceAll(r'\', r'\\').replaceAll('\n', r'\n').replaceAll(',', r'\,').replaceAll(';', r'\;');
+
+  final lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Eduma//Calendar//EN',
+    'BEGIN:VEVENT',
+    'UID:${event.id}@eduma',
+    'DTSTAMP:${fmtUtc(DateTime.now())}',
+    'DTSTART:${fmtUtc(event.startTime)}',
+    'DTEND:${fmtUtc(event.endTime)}',
+    'SUMMARY:${esc(event.title)}',
+    if (event.description != null && event.description!.trim().isNotEmpty)
+      'DESCRIPTION:${esc(event.description!.trim())}',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+
+  final blob = web.Blob([lines.toJS].toJS, web.BlobPropertyBag(type: 'text/calendar;charset=utf-8'));
+  final url = web.URL.createObjectURL(blob);
+  final anchor = web.HTMLAnchorElement()
+    ..href = url
+    ..download = '${event.title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}.ics';
+  anchor.click();
+  web.URL.revokeObjectURL(url);
+}
+
 /// Event detail modal matching `EventDetailSheet` in `../eduma`.
 Component calendarEventDetailModal({
   required CalendarEvent? event,
   required bool deleting,
+  bool canManage = true,
   required VoidCallback onClose,
   required ValueChanged<CalendarEvent> onEdit,
   required ValueChanged<CalendarEvent> onDelete,
@@ -199,7 +243,18 @@ Component calendarEventDetailModal({
             p([.text(notes)]),
           ]),
         div(classes: 'eduma-cal-detail__actions', [
-          if (event.spaceId case final spaceId? when spaceId.trim().isNotEmpty)
+          if ((event.resourceId ?? '').trim().isNotEmpty &&
+              (event.spaceId ?? '').trim().isNotEmpty &&
+              event.resourceType?.toLowerCase() == 'page')
+            edumaLink(
+              to: Uri(
+                path: '/spacePageStatic',
+                queryParameters: {'id': event.resourceId!.trim(), 'spaceId': event.spaceId!.trim()},
+              ).toString(),
+              classes: 'eduma-desktop-pill eduma-desktop-pill--primary eduma-cal-detail__cta',
+              children: [edumaIcon(EdumaIcons.note, size: 16), span([.text('Open page')])],
+            )
+          else if (event.spaceId case final spaceId? when spaceId.trim().isNotEmpty)
             edumaLink(
               to: '/spaceDetail?id=${Uri.encodeQueryComponent(spaceId)}',
               classes: 'eduma-desktop-pill eduma-desktop-pill--primary eduma-cal-detail__cta',
@@ -208,23 +263,34 @@ Component calendarEventDetailModal({
           button(
             classes: 'eduma-desktop-pill eduma-desktop-pill--outlined',
             type: ButtonType.button,
-            disabled: deleting,
-            onClick: () => onEdit(event),
+            onClick: () => downloadCalendarEventIcs(event),
             [
-              edumaIcon(EdumaIcons.edit, size: 16),
-              span([.text('Edit')]),
+              edumaIcon(EdumaIcons.download, size: 16),
+              span([.text('Export .ics')]),
             ],
           ),
-          button(
-            classes: 'eduma-cal-detail__delete-btn',
-            type: ButtonType.button,
-            disabled: deleting,
-            onClick: () => onDelete(event),
-            [
-              edumaIcon(EdumaIcons.delete, size: 16),
-              span([.text(deleting ? 'Removing…' : 'Delete session')]),
-            ],
-          ),
+          if (canManage) ...[
+            button(
+              classes: 'eduma-desktop-pill eduma-desktop-pill--outlined',
+              type: ButtonType.button,
+              disabled: deleting,
+              onClick: () => onEdit(event),
+              [
+                edumaIcon(EdumaIcons.edit, size: 16),
+                span([.text('Edit')]),
+              ],
+            ),
+            button(
+              classes: 'eduma-cal-detail__delete-btn',
+              type: ButtonType.button,
+              disabled: deleting,
+              onClick: () => onDelete(event),
+              [
+                edumaIcon(EdumaIcons.delete, size: 16),
+                span([.text(deleting ? 'Removing…' : 'Delete session')]),
+              ],
+            ),
+          ],
         ]),
       ],
     ),

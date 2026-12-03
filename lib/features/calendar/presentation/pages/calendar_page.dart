@@ -5,6 +5,7 @@ import 'package:jaspr/jaspr.dart';
 
 import '../../../../core/data/eduma_memory_cache.dart';
 import '../../../../core/presentation/desktop_scaffolds.dart';
+import '../../../../core/presentation/eduma_confirm_dialog.dart';
 import '../../../../core/presentation/eduma_icons.dart';
 import '../../../../core/utils/date_formatters.dart';
 import '../../../auth/logic/auth_actions.dart';
@@ -48,6 +49,7 @@ class _CalendarPageState extends State<CalendarPage> {
   CalendarEventKind? _browseKind;
   CalendarEvent? _detailEvent;
   CalendarEvent? _editingEvent;
+  CalendarEvent? _confirmDeleteEvent;
   Set<String> _deletingIds = const {};
 
   @override
@@ -289,6 +291,12 @@ class _CalendarPageState extends State<CalendarPage> {
                         onTap: () => _selectDay(item.date),
                       ),
                     desktopPillButton(
+                      icon: EdumaIcons.refresh,
+                      label: _loadingEvents ? 'Refreshing…' : 'Refresh',
+                      variant: .tonal,
+                      onPressed: () => unawaited(_loadMonth(_visibleMonth)),
+                    ),
+                    desktopPillButton(
                       icon: EdumaIcons.search,
                       label: 'Browse all',
                       variant: .tonal,
@@ -312,6 +320,9 @@ class _CalendarPageState extends State<CalendarPage> {
                       visibleMonth: _visibleMonth,
                       selectedDate: _selectedDate,
                       eventsByDay: eventsByDay,
+                      streakStateByDay: {
+                        for (final d in EdumaMemoryCache.instance.streakSummary?.days ?? const []) d.date: d.state,
+                      },
                       onSelectDate: _selectDay,
                       onCreateOnDay: _openCreateAt,
                       onOpenEvent: (event) => setState(() => _detailEvent = event),
@@ -361,6 +372,11 @@ class _CalendarPageState extends State<CalendarPage> {
                     mainHomeNotice(msg, isError: _noticeIsError),
                   ]),
                 div(classes: 'eduma-cal-mobile__body', [
+                  if (dayEvents.isNotEmpty)
+                    a(href: '#cal-mobile-timeline', classes: 'eduma-cal-mobile__below-pill', [
+                      edumaIcon(EdumaIcons.arrowDown1, size: 14),
+                      span([.text('${dayEvents.length} ${dayEvents.length == 1 ? 'event' : 'events'} below')]),
+                    ]),
                   calendarDayHeading(
                     selectedDate: _selectedDate,
                     sessionCount: dayEvents.length,
@@ -368,7 +384,7 @@ class _CalendarPageState extends State<CalendarPage> {
                     onPrevDay: () => _shiftDay(-1),
                     onNextDay: () => _shiftDay(1),
                   ),
-                  div(classes: 'eduma-cal-mobile__timeline', [
+                  div(id: 'cal-mobile-timeline', classes: 'eduma-cal-mobile__timeline', [
                     calendarTimelineSchedule(
                       selectedDate: _selectedDate,
                       dayEvents: dayEvents,
@@ -431,9 +447,28 @@ class _CalendarPageState extends State<CalendarPage> {
         calendarEventDetailModal(
           event: _detailEvent,
           deleting: _detailEvent != null && _deletingIds.contains(_detailEvent!.id),
+          canManage: _detailEvent == null ||
+              _detailEvent!.ownerId.isEmpty ||
+              _detailEvent!.ownerId == _session?.userId,
           onClose: () => setState(() => _detailEvent = null),
           onEdit: _openEditEvent,
-          onDelete: (event) => unawaited(_deleteEvent(event)),
+          onDelete: (event) => setState(() => _confirmDeleteEvent = event),
+        ),
+        EdumaConfirmDialog(
+          id: 'calendar-delete-confirm',
+          open: _confirmDeleteEvent != null,
+          title: 'Delete session?',
+          message: _confirmDeleteEvent == null
+              ? ''
+              : 'Remove “${_confirmDeleteEvent!.title}” from your calendar?',
+          confirmLabel: 'Delete',
+          destructive: true,
+          onClose: () => setState(() => _confirmDeleteEvent = null),
+          onConfirm: () {
+            final target = _confirmDeleteEvent;
+            setState(() => _confirmDeleteEvent = null);
+            return target == null ? Future<void>.value() : _deleteEvent(target);
+          },
         ),
       ],
     );
