@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import '../../../../core/presentation/eduma_icons.dart';
 import '../../../../core/presentation/eduma_link.dart';
 import '../../../../core/presentation/eduma_toast.dart';
 import '../../../onboarding/data/onboarding_api.dart';
@@ -228,147 +229,186 @@ class VerifyEmailPageState extends State<VerifyEmailPage> {
       : 'Resend code';
 
   @override
-  Component build(BuildContext context) => authDesktopFrame(
-    main_(
-      classes: 'auth-page auth-page--route',
-      [
-        authRouteTopBar(
-          label: 'Back to sign in',
-          onBack: () => edumaNavigate(context, '/sign-in'),
-        ),
-        div(classes: 'auth-verify-scroll', [
-          section(
-            classes: _verified ? 'auth-verify-content auth-empty-state' : 'auth-verify-content',
-            [
-              div(classes: 'auth-icon-tile', [
-                authIcon(_verified ? 'check' : 'sms-tracking', size: 22),
-              ]),
-              h1(classes: 'auth-verify-title', [
-                .text(_verified ? 'Email verified' : 'Verify your email'),
-              ]),
-              p(classes: 'auth-verify-copy', [
-                .text(
-                  _verified ? 'Thanks for confirming your email address. Sign in to continue.' : _subtitle,
-                ),
-              ]),
-              if (_verified) ...[
-                edumaLink(
-                  to: '/sign-in',
-                  classes: 'auth-submit',
-                  children: [.text('Sign in')],
-                ),
-              ] else ...[
-                if (_checkingLink && _loading)
-                  p(classes: 'auth-verify-status', [
-                    .text('Confirming your email…'),
-                  ])
-                else ...[
-                  form(
-                    classes: 'auth-verify-form',
-                    noValidate: true,
-                    events: {
-                      'submit': (event) {
-                        event.preventDefault();
-                        if (!_loading) unawaited(_verify());
-                      },
-                    },
-                    [
-                      div(
-                        classes: [
-                          'auth-otp',
-                          if (_codeFocused) 'auth-otp--focused',
-                          if (_shakeOtp) 'auth-otp--shake',
-                        ].join(' '),
+  Component build(BuildContext context) {
+    final showSignedOutCard =
+        !_verified && !_checkingLink && !_hasSession && _resolvedEmail.isEmpty && _pendingToken.isEmpty;
+
+    return authDesktopFrame(
+      main_(
+        classes: 'auth-page auth-page--route',
+        [
+          authRouteTopBar(
+            title: 'Verify your email',
+            label: _hasSession ? 'Not now' : 'Back to sign in',
+            onBack: () => edumaNavigate(context, '/sign-in'),
+          ),
+          div(classes: 'auth-verify-scroll', [
+            if (showSignedOutCard)
+              section(classes: 'auth-verify-content', [
+                div(classes: 'auth-empty-card', [
+                  div(classes: 'auth-empty-card__icon', [
+                    edumaIcon(EdumaIcons.smsNotification, size: 26),
+                  ]),
+                  h1(classes: 'auth-empty-card__title', [
+                    .text("We couldn't verify your email"),
+                  ]),
+                  p(classes: 'auth-empty-card__body', [
+                    .text('This link has expired. Sign in, then enter the code from your email.'),
+                  ]),
+                  edumaLink(
+                    to: '/sign-in',
+                    classes: 'auth-empty-card__cta',
+                    children: [
+                      edumaIcon(EdumaIcons.login, size: 15),
+                      span([.text('Sign in')]),
+                    ],
+                  ),
+                ]),
+              ])
+            else
+              section(
+                classes: _verified ? 'auth-verify-content' : 'auth-verify-content',
+                [
+                  if (_verified)
+                    div(classes: 'auth-empty-card', [
+                      div(classes: 'auth-empty-card__icon', [
+                        authIcon('check', size: 26),
+                      ]),
+                      h1(classes: 'auth-empty-card__title', [
+                        .text('Email verified'),
+                      ]),
+                      p(classes: 'auth-empty-card__body', [
+                        .text('Thanks for confirming your email address. Sign in to continue.'),
+                      ]),
+                      edumaLink(
+                        to: '/sign-in',
+                        classes: 'auth-empty-card__cta',
+                        children: [
+                          edumaIcon(EdumaIcons.login, size: 15),
+                          span([.text('Sign in')]),
+                        ],
+                      ),
+                    ])
+                  else ...[
+                    div(classes: 'auth-icon-tile', [
+                      authIcon('sms-tracking', size: 22),
+                    ]),
+                    p(classes: 'auth-verify-copy', [
+                      .text(_subtitle),
+                    ]),
+                    if (_checkingLink && _loading)
+                      p(classes: 'auth-verify-status', [
+                        .text('Confirming your email…'),
+                      ])
+                    else ...[
+                      form(
+                        classes: 'auth-verify-form',
+                        noValidate: true,
+                        events: {
+                          'submit': (event) {
+                            event.preventDefault();
+                            if (!_loading) unawaited(_verify());
+                          },
+                        },
                         [
-                          for (var index = 0; index < _codeLength; index++)
-                            span(
-                              classes: [
-                                'auth-otp-digit',
-                                if (_codeFocused && index == _code.length.clamp(0, _codeLength - 1))
-                                  'auth-otp-digit--active',
-                                if (_error != null) 'auth-otp-digit--error',
-                                if (_loading || _lockSecondsRemaining > 0) 'auth-otp-digit--disabled',
-                              ].join(' '),
-                              [
-                                .text(index < _code.length ? _code[index] : ''),
-                              ],
-                            ),
-                          input<String>(
-                            id: 'verify-code',
-                            classes: 'auth-otp-input',
-                            type: InputType.text,
-                            name: 'verificationCode',
-                            value: _code,
-                            disabled: _loading || _lockSecondsRemaining > 0,
-                            onInput: _onCodeChanged,
-                            events: {
-                              'focus': (_) => setState(() => _codeFocused = true),
-                              'blur': (_) => setState(() => _codeFocused = false),
-                            },
-                            attributes: {
-                              'aria-label': 'Six-digit verification code',
-                              'aria-describedby': 'verify-code-status',
-                              if (_error != null) 'aria-invalid': 'true',
-                              'autocomplete': 'one-time-code',
-                              'autofocus': '',
-                              'inputmode': 'numeric',
-                              'maxlength': '6',
-                              'pattern': '[0-9]*',
-                              'required': '',
-                              'spellcheck': 'false',
-                              'enterkeyhint': 'done',
-                            },
+                          div(
+                            classes: [
+                              'auth-otp',
+                              if (_codeFocused) 'auth-otp--focused',
+                              if (_shakeOtp) 'is-shaking',
+                            ].join(' '),
+                            [
+                              for (var index = 0; index < _codeLength; index++)
+                                span(
+                                  classes: [
+                                    'auth-otp-digit',
+                                    if (_codeFocused && index == _code.length.clamp(0, _codeLength - 1))
+                                      'auth-otp-digit--active',
+                                    if (_error != null) 'auth-otp-digit--error',
+                                    if (_loading || _lockSecondsRemaining > 0) 'auth-otp-digit--disabled',
+                                  ].join(' '),
+                                  [
+                                    .text(index < _code.length ? _code[index] : ''),
+                                  ],
+                                ),
+                              input<String>(
+                                id: 'verify-code',
+                                classes: 'auth-otp-input',
+                                type: InputType.text,
+                                name: 'verificationCode',
+                                value: _code,
+                                disabled: _loading || _lockSecondsRemaining > 0,
+                                onInput: _onCodeChanged,
+                                events: {
+                                  'focus': (_) => setState(() => _codeFocused = true),
+                                  'blur': (_) => setState(() => _codeFocused = false),
+                                },
+                                attributes: {
+                                  'aria-label': 'Six-digit verification code',
+                                  'aria-describedby': 'verify-code-status',
+                                  if (_error != null) 'aria-invalid': 'true',
+                                  'autocomplete': 'one-time-code',
+                                  'autofocus': '',
+                                  'inputmode': 'numeric',
+                                  'maxlength': '6',
+                                  'pattern': '[0-9]*',
+                                  'required': '',
+                                  'spellcheck': 'false',
+                                  'enterkeyhint': 'done',
+                                },
+                              ),
+                            ],
+                          ),
+                          div(
+                            id: 'verify-code-status',
+                            classes: 'auth-verify-status',
+                            attributes: {'role': 'status', 'aria-live': 'polite'},
+                            [
+                              if (_lockSecondsRemaining > 0)
+                                .text(
+                                  'Too many attempts. Try again in ${_lockSecondsRemaining}s.',
+                                )
+                              else if (_error case final message?)
+                                .text(message),
+                            ],
+                          ),
+                          button(
+                            classes: 'auth-submit auth-verify-button',
+                            type: ButtonType.submit,
+                            disabled: _loading || _lockSecondsRemaining > 0 || _code.length != _codeLength,
+                            [
+                              .text('Verify'),
+                              if (_loading) span(classes: 'auth-spinner', []),
+                            ],
                           ),
                         ],
                       ),
-                      div(
-                        id: 'verify-code-status',
-                        classes: 'auth-verify-status',
-                        attributes: {'role': 'status', 'aria-live': 'polite'},
-                        [
-                          if (_lockSecondsRemaining > 0)
-                            .text(
-                              'Too many attempts. Try again in ${_lockSecondsRemaining}s.',
-                            )
-                          else if (_error case final message?)
-                            .text(message),
-                        ],
-                      ),
-                      button(
-                        classes: 'auth-submit auth-verify-button',
-                        type: ButtonType.submit,
-                        disabled: _loading || _lockSecondsRemaining > 0 || _code.length != _codeLength,
-                        [
-                          .text('Verify'),
-                          if (_loading) span(classes: 'auth-spinner', []),
-                        ],
-                      ),
+                      div(classes: 'auth-resend-row', [
+                        span([.text("Didn't get it? Check spam, or")]),
+                        button(
+                          classes: 'auth-text-button',
+                          type: ButtonType.button,
+                          disabled: _resending || _resendSecondsRemaining > 0,
+                          onClick: _resend,
+                          [.text(_resendLabel)],
+                        ),
+                      ]),
+                      if (_hasSession)
+                        div(classes: 'auth-resend-row', [
+                          button(
+                            classes: 'auth-text-button',
+                            type: ButtonType.button,
+                            onClick: () => unawaited(_signOutAndSwitch()),
+                            [.text('Sign out')],
+                          ),
+                        ]),
                     ],
-                  ),
-                  div(classes: 'auth-resend-row', [
-                    span([.text("Didn't get it? Check spam, or")]),
-                    button(
-                      classes: 'auth-text-button',
-                      type: ButtonType.button,
-                      disabled: _resending || _resendSecondsRemaining > 0,
-                      onClick: _resend,
-                      [.text(_resendLabel)],
-                    ),
-                  ]),
-                  div(classes: 'auth-resend-row', [
-                    button(
-                      classes: 'auth-text-button',
-                      type: ButtonType.button,
-                      onClick: () => unawaited(_signOutAndSwitch()),
-                      [.text(_hasSession ? 'Sign out' : 'Use a different email')],
-                    ),
-                  ]),
+                  ],
                 ],
-              ],
-            ],
-          ),
-        ]),
-      ],
-    ),
-  );
+              ),
+          ]),
+        ],
+      ),
+    );
+  }
 }

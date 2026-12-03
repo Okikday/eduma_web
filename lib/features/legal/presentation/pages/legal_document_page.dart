@@ -8,6 +8,7 @@ import 'package:jaspr/jaspr.dart';
 import '../../../../core/presentation/eduma_link.dart';
 import '../../../../core/presentation/eduma_rich_text.dart';
 import '../../../auth/data/auth_api.dart';
+import '../../../auth/presentation/widgets/auth_frame.dart';
 
 class LegalDocumentPage extends StatefulComponent {
   const LegalDocumentPage({required this.documentId, super.key});
@@ -71,7 +72,7 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
         final baseUrl = edumaApiBaseUrl.endsWith('/')
             ? edumaApiBaseUrl.substring(0, edumaApiBaseUrl.length - 1)
             : edumaApiBaseUrl;
-        final response = await _client.get(Uri.parse('$baseUrl/legal/terms'));
+        final response = await _client.get(Uri.parse('$baseUrl/legal/terms')).timeout(const Duration(seconds: 2));
         if (response.statusCode < 200 || response.statusCode >= 300) {
           throw const FormatException('Terms endpoint returned an unsuccessful response.');
         }
@@ -124,25 +125,12 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
 
   @override
   Component build(BuildContext context) => main_(classes: 'legal-document-page', [
-    header(classes: 'legal-document__header', [
-      a(
-        href: '/sign-in',
-        classes: 'legal-document__brand',
-        attributes: {'aria-label': 'Eduma sign in'},
-        [
-          img(src: 'assets/logo/logo.png', alt: ''),
-          strong([.text('Eduma')]),
-        ],
-      ),
-      button(
-        type: ButtonType.button,
-        classes: 'legal-document__back',
-        onClick: () => edumaBack(context, fallbackHref: '/sign-in'),
-        [.text('Back')],
-      ),
-    ]),
+    authRouteTopBar(
+      title: _title,
+      label: 'Go back',
+      onBack: () => edumaBack(context, fallbackHref: '/sign-in'),
+    ),
     article(classes: 'legal-document__content', [
-      h1([.text(_title)]),
       if (_loading)
         p(
           classes: 'legal-document__state',
@@ -161,18 +149,14 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
           ),
         ])
       else ...[
-        if (_notice case final notice?)
+        if (_notice case final _?)
           p(
-            classes: 'legal-document__notice',
+            classes: 'legal-document__version',
             attributes: {'role': 'status'},
             [
-              .text(notice),
+              .text('Showing the bundled copy · ${_version ?? 'bundled-draft'}'),
             ],
           ),
-        if (_version case final version?)
-          p(classes: 'legal-document__version', [
-            .text('Version: $version'),
-          ]),
         ...edumaRenderMarkdownBlocks(_markdown ?? ''),
       ],
     ]),

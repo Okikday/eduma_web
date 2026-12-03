@@ -54,8 +54,7 @@ class SignUpPageState extends State<SignUpPage> {
           _usernameCheck != UsernameCheck.taken &&
           _usernameCheck != UsernameCheck.invalid,
     1 => SignUpLogic.validEmail(_email) && SignUpLogic.strengthOf(_password).acceptable,
-    2 => true,
-    _ => _termsAccepted,
+    _ => true,
   };
 
   bool _showConsentModal = false;
@@ -583,16 +582,8 @@ class SignUpPageState extends State<SignUpPage> {
         ]),
         signUpBottomBar(
           step: _step,
-          termsAccepted: _termsAccepted,
           loading: _loading,
           canContinue: _canContinue,
-          onTermsChanged: (value) {
-            setState(() {
-              _termsAccepted = value;
-              _error = null;
-            });
-            if (value) unawaited(SignUpStore.acceptCurrentTerms());
-          },
           onBack: _back,
           onPrimary: _primary,
         ),

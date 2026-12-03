@@ -54,21 +54,14 @@ Component signUpTopBar({
     ),
 ]);
 
-/// Persistent bottom consent checkbox and primary/secondary actions for sign-up.
+/// Persistent bottom primary/secondary actions for sign-up.
 Component signUpBottomBar({
   required int step,
-  required bool termsAccepted,
   required bool loading,
   bool canContinue = true,
-  required ValueChanged<bool> onTermsChanged,
   required VoidCallback onBack,
   required VoidCallback onPrimary,
 }) => footer(classes: 'auth-bottom-bar', [
-  authConsent(
-    value: termsAccepted,
-    disabled: loading,
-    onChanged: onTermsChanged,
-  ),
   div(classes: 'auth-step-actions', [
     if (step > 0)
       button(

@@ -70,13 +70,12 @@ Component signUpNameStep({
         },
         [.text(usernameMessage)],
       ),
-      authDivider(text: 'Or'),
-      div(classes: 'auth-google-row', [
-        authGoogleButton(
+      authDivider(
+        trailing: authGoogleButton(
           termsAccepted: termsAccepted,
           onUnavailable: onGoogleUnavailable,
         ),
-      ]),
+      ),
       p(classes: 'auth-switch', [
         .text('Already have an account? '),
         Link(
