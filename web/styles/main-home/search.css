@@ -7,10 +7,10 @@
   gap: 10px;
   padding: 0 14px;
   margin: 0;
-  border: 1px solid rgb(20 21 34 / 9%);
+  border: 1px solid var(--eduma-card-border);
   border-radius: 999px;
-  background: rgb(255 255 255 / 86%);
-  color: #797b8d;
+  background: var(--eduma-pill-glass);
+  color: var(--eduma-text-muted);
 }
 
 .main-home__search-row {
@@ -35,10 +35,10 @@
   height: 50px;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgb(20 21 34 / 10%);
+  border: 1px solid var(--eduma-card-border);
   border-radius: 50%;
-  background: rgb(255 255 255 / 86%);
-  color: #55576a;
+  background: var(--eduma-pill-glass);
+  color: var(--eduma-text-secondary);
   cursor: pointer;
 }
 
@@ -65,23 +65,23 @@
   max-height: min(74dvh, 540px);
   overflow: auto;
   padding: 6px;
-  border: 1px solid rgb(20 21 34 / 9%);
+  border: 1px solid var(--eduma-card-border);
   border-radius: 16px;
-  background: rgb(255 255 255 / 94%);
-  box-shadow: 0 12px 36px rgb(23 24 47 / 18%);
+  background: var(--eduma-surface-glass);
+  box-shadow: 0 12px 36px rgb(0 0 0 / 22%);
   backdrop-filter: blur(20px);
 }
 
 .main-home__filter-group + .main-home__filter-group {
   padding-top: 6px;
   margin-top: 6px;
-  border-top: 1px dashed rgb(16 24 40 / 9%);
+  border-top: 1px dashed var(--eduma-border);
 }
 
 .main-home__filter-group > strong {
   display: block;
   padding: 4px 8px;
-  color: #777989;
+  color: var(--eduma-text-muted);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.8px;
@@ -97,7 +97,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #242333;
+  color: var(--eduma-text);
   cursor: pointer;
   font: inherit;
   font-size: 13.5px;
@@ -106,7 +106,7 @@
 }
 
 .main-home__filter-option:hover {
-  background: rgb(20 21 34 / 4%);
+  background: var(--eduma-hover-wash);
 }
 
 .main-home__filter-option-icon,
@@ -115,7 +115,7 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  color: #777989;
+  color: var(--eduma-text-muted);
 }
 
 .main-home__filter-label {
@@ -175,7 +175,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #242333;
+  color: var(--eduma-text);
   font-size: 14px;
 }
 
@@ -190,7 +190,7 @@
 }
 
 .main-home__search input::placeholder {
-  color: #898b99;
+  color: var(--eduma-text-muted);
 }
 
 .main-home__clear-search {
@@ -203,7 +203,7 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #777989;
+  color: var(--eduma-text-muted);
   cursor: pointer;
 }
 

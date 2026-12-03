@@ -4,9 +4,12 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:web/web.dart' as web;
 
+import '../../../../core/data/app_prefs_sync.dart';
+import '../../../../core/data/eduma_memory_cache.dart';
 import '../../../../core/presentation/eduma_icons.dart';
 import '../../../../core/presentation/eduma_link.dart';
 import '../../../../core/presentation/flutter_embedded_page.dart';
+import '../../../../core/presentation/theme_controller.dart';
 import '../../../auth/data/auth_api.dart';
 import 'main_home_helpers.dart';
 import 'web_dialog_helper.dart';
@@ -20,11 +23,13 @@ Component mainHomeDesktopRail(
   EdumaSession session, {
   MainNavTab activeTab = .home,
   int unreadNotifications = 0,
+  int? streakDays,
   List<Component> sidebarContent = const [],
 }) => MainHomeDesktopRail(
   session: session,
   activeTab: activeTab,
   unreadNotifications: unreadNotifications,
+  streakDays: streakDays,
   sidebarContent: sidebarContent,
 );
 
@@ -33,6 +38,7 @@ class MainHomeDesktopRail extends StatefulComponent {
     required this.session,
     required this.activeTab,
     required this.unreadNotifications,
+    this.streakDays,
     required this.sidebarContent,
     super.key,
   });
@@ -40,6 +46,7 @@ class MainHomeDesktopRail extends StatefulComponent {
   final EdumaSession session;
   final MainNavTab activeTab;
   final int unreadNotifications;
+  final int? streakDays;
   final List<Component> sidebarContent;
 
   @override
@@ -47,35 +54,46 @@ class MainHomeDesktopRail extends StatefulComponent {
 }
 
 class _MainHomeDesktopRailState extends State<MainHomeDesktopRail> {
-  static const _minWidth = 200;
+  static const _minWidth = 210;
   static const _maxWidth = 440;
 
   static const _widthKey = 'eduma.rail.width';
-  static const _collapsedKey = 'eduma.rail.collapsed';
 
-  // Shared by every screen's rail and kept across reloads, so a resized or
-  // collapsed rail stays that way when switching tabs.
-  bool _collapsed = _readCollapsed();
+  bool _collapsed = AppPrefsSync.instance.desktopSidebarCollapsed;
+  bool _moreMenuOpen = false;
   int _width = _readWidth();
   int? _activePointerId;
   double _pointerStartX = 0;
-  int _widthAtPointerStart = 264;
+  int _widthAtPointerStart = 248;
   final _resizeHandleKey = GlobalNodeKey<web.HTMLDivElement>();
+  JSFunction? _keyListener;
+
+  @override
+  void initState() {
+    super.initState();
+    _keyListener = ((web.KeyboardEvent event) {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() == 'b') {
+        event.preventDefault();
+        _setCollapsed(!_collapsed);
+      }
+    }).toJS;
+    web.window.addEventListener('keydown', _keyListener);
+  }
+
+  @override
+  void dispose() {
+    if (_keyListener != null) {
+      web.window.removeEventListener('keydown', _keyListener);
+    }
+    super.dispose();
+  }
 
   static int _readWidth() {
     try {
       final saved = int.tryParse(web.window.localStorage.getItem(_widthKey) ?? '');
       if (saved != null) return saved.clamp(_minWidth, _maxWidth);
     } catch (_) {}
-    return 264;
-  }
-
-  static bool _readCollapsed() {
-    try {
-      return web.window.localStorage.getItem(_collapsedKey) == 'true';
-    } catch (_) {
-      return false;
-    }
+    return 248;
   }
 
   void _saveWidth() {
@@ -85,9 +103,13 @@ class _MainHomeDesktopRailState extends State<MainHomeDesktopRail> {
   }
 
   void _setCollapsed(bool collapsed) {
-    setState(() => _collapsed = collapsed);
+    setState(() {
+      _collapsed = collapsed;
+      _moreMenuOpen = false;
+    });
+    AppPrefsSync.instance.setBool(AppPrefsSync.desktopSidebarCollapsedKey, collapsed);
     try {
-      web.window.localStorage.setItem(_collapsedKey, '$collapsed');
+      web.window.localStorage.setItem('eduma.rail.collapsed', '$collapsed');
     } catch (_) {}
   }
 
@@ -139,10 +161,32 @@ class _MainHomeDesktopRailState extends State<MainHomeDesktopRail> {
     }
   }
 
+  bool _hasNearCalendarEvent() {
+    final now = DateTime.now();
+    final windowStart = now.subtract(const Duration(hours: 1));
+    final windowEnd = now.add(const Duration(hours: 24));
+    for (final list in EdumaMemoryCache.instance.calendarMonths.values) {
+      for (final ev in list) {
+        if (ev.startTime.isAfter(windowStart) && ev.startTime.isBefore(windowEnd)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   @override
   Component build(BuildContext context) {
     final activeTab = component.activeTab;
     final unreadNotifications = component.unreadNotifications;
+    final streak = component.streakDays ?? EdumaMemoryCache.instance.streakSummary?.current ?? 0;
+    final nearEvent = _hasNearCalendarEvent();
+    final user = component.session.user;
+    final username = '${user['username'] ?? ''}'.trim();
+    final isVerified = user['isVerified'] == true;
+    final avatarUrl = mainHomeSafeImageUrl(user['profilePic'] ?? user['avatarUrl']);
+    final themeMode = EdumaThemeController.currentModeLabel();
+
     final railClasses = [
       'main-home__rail',
       if (_collapsed) 'is-collapsed',
@@ -150,21 +194,38 @@ class _MainHomeDesktopRailState extends State<MainHomeDesktopRail> {
     ].join(' ');
     return nav(
       classes: railClasses,
-      styles: Styles(
-        raw: {
-          'width': _collapsed ? '0px' : '${_width}px',
-          'flex-basis': _collapsed ? '0px' : '${_width}px',
-        },
-      ),
+      styles: _collapsed
+          ? null
+          : Styles(
+              raw: {
+                'width': '${_width}px',
+                'flex-basis': '${_width}px',
+              },
+            ),
       attributes: {'aria-label': 'Main navigation'},
       [
         div(id: 'main-home-rail-inner', classes: 'main-home__rail-inner', [
-          edumaLink(
-            to: '/main',
-            classes: 'main-home__rail-logo',
-            attributes: {'aria-label': 'Eduma home'},
-            children: [img(src: 'assets/logo/logo.png', alt: 'Eduma')],
-          ),
+          div(classes: 'main-home__rail-head', [
+            edumaLink(
+              to: '/main',
+              classes: 'main-home__rail-brand',
+              attributes: {'aria-label': 'Eduma home'},
+              children: [
+                img(src: 'assets/logo/logo.png', alt: ''),
+                span(classes: 'main-home__rail-wordmark', [.text('Eduma')]),
+              ],
+            ),
+            button(
+              type: ButtonType.button,
+              classes: 'main-home__rail-collapse-btn',
+              attributes: {
+                'aria-label': _collapsed ? 'Expand sidebar (⌘B)' : 'Collapse sidebar (⌘B)',
+                'title': _collapsed ? 'Expand sidebar (⌘B)' : 'Collapse sidebar (⌘B)',
+              },
+              onClick: () => _setCollapsed(!_collapsed),
+              [edumaIcon(_collapsed ? EdumaIcons.panelLeftOpen : EdumaIcons.panelLeftClose, size: 17)],
+            ),
+          ]),
           div(classes: 'main-home__rail-items', [
             _railItem(
               label: 'Home',
@@ -177,6 +238,7 @@ class _MainHomeDesktopRailState extends State<MainHomeDesktopRail> {
               to: '/calendarTab',
               icon: activeTab == .calendar ? EdumaIcons.navRailCalendarActive : EdumaIcons.navRailCalendar,
               active: activeTab == .calendar,
+              showDot: nearEvent,
             ),
             _railItem(
               label: 'Library',
@@ -185,44 +247,111 @@ class _MainHomeDesktopRailState extends State<MainHomeDesktopRail> {
               active: activeTab == .library,
             ),
           ]),
+          edumaLink(
+            to: '/streak',
+            classes: 'main-home__rail-streak',
+            attributes: {'aria-label': 'Study streak', 'title': 'Study streak'},
+            children: [
+              edumaIcon(streak > 0 ? EdumaIcons.streakSolid : EdumaIcons.streak, size: 19),
+              div(classes: 'main-home__rail-streak-copy', [
+                strong([.text(streak > 0 ? '$streak day streak' : 'Start a streak')]),
+                span([.text(streak > 0 ? 'Keep going today' : 'Study today to begin')]),
+              ]),
+            ],
+          ),
           if (component.sidebarContent.isNotEmpty)
             div(
               classes: 'main-home__rail-context',
               component.sidebarContent,
             ),
           if (component.sidebarContent.isEmpty) span(classes: 'main-home__rail-spacer', []),
-          div(classes: 'main-home__rail-footer', [
+          div(classes: 'main-home__rail-footer-col', [
+            div(classes: 'main-home__rail-ai-bar', [
+              edumaLink(
+                to: '/assistantHistory',
+                classes: 'main-home__rail-footer-row',
+                attributes: {'title': 'AI chats'},
+                children: [
+                  edumaIcon(EdumaIcons.messages2, size: 18),
+                  span(classes: 'main-home__rail-label', [.text('AI chats')]),
+                ],
+              ),
+              button(
+                type: ButtonType.button,
+                classes: 'main-home__rail-ai-new',
+                attributes: {'aria-label': 'Start a new AI chat', 'title': 'New AI chat'},
+                onClick: () => openAiChatOverlay(context),
+                [edumaIcon(EdumaIcons.sparkles, size: 17)],
+              ),
+            ]),
+            div(classes: 'main-home__rail-tools', [
+              edumaLink(
+                to: '/notifications',
+                classes: activeTab == .notifications
+                    ? 'main-home__rail-footer-row eduma-nav-badge-anchor is-active'
+                    : 'main-home__rail-footer-row eduma-nav-badge-anchor',
+                attributes: {
+                  'aria-label': unreadNotifications > 0 ? 'Notifications ($unreadNotifications unread)' : 'Notifications',
+                  'title': 'Notifications',
+                },
+                children: [
+                  edumaIcon(EdumaIcons.navRailNotifications, size: 18),
+                  span(classes: 'main-home__rail-label', [
+                    .text(unreadNotifications > 0 ? 'Alerts ($unreadNotifications)' : 'Alerts'),
+                  ]),
+                ],
+              ),
+              div(classes: 'main-home__rail-more-wrap', [
+                button(
+                  type: ButtonType.button,
+                  classes: 'main-home__rail-footer-row',
+                  attributes: {'aria-label': 'More destinations', 'aria-expanded': '$_moreMenuOpen'},
+                  onClick: () => setState(() => _moreMenuOpen = !_moreMenuOpen),
+                  [
+                    edumaIcon(EdumaIcons.moreHorizontal, size: 18),
+                    span(classes: 'main-home__rail-label', [.text('More')]),
+                  ],
+                ),
+                if (_moreMenuOpen)
+                  div(classes: 'main-home__rail-more-menu', [
+                    _moreMenuLink('/activity', EdumaIcons.ranking, 'Activity & stats'),
+                    _moreMenuLink('/premium', EdumaIcons.crown, 'Eduma Premium'),
+                    _moreMenuLink('/whatsapp', EdumaIcons.whatsapp, 'WhatsApp bot'),
+                    _moreMenuLink('/labs', EdumaIcons.lampCharge, 'Labs'),
+                    button(
+                      type: ButtonType.button,
+                      classes: 'main-home__rail-footer-row',
+                      onClick: () {
+                        final next = EdumaThemeController.cycleMode(themeMode);
+                        EdumaThemeController.applyMode(next);
+                        AppPrefsSync.instance.pushRemote();
+                        setState(() => _moreMenuOpen = false);
+                      },
+                      [
+                        edumaIcon(EdumaThemeController.isEffectiveDark() ? EdumaIcons.moon : EdumaIcons.sun, size: 17),
+                        span([.text('Theme: $themeMode')]),
+                      ],
+                    ),
+                  ]),
+              ]),
+            ]),
             edumaLink(
-              to: '/notifications',
-              classes: activeTab == .notifications ? 'main-home__rail-notif is-active' : 'main-home__rail-notif',
-              attributes: {
-                'aria-label': unreadNotifications > 0 ? 'Notifications ($unreadNotifications unread)' : 'Notifications',
-                'title': 'Notifications',
-              },
+              to: '/profile',
+              classes: activeTab == .profile ? 'main-home__rail-profile-row is-active' : 'main-home__rail-profile-row',
+              attributes: {'aria-label': 'Open profile (${component.session.name})'},
               children: [
-                edumaIcon(EdumaIcons.navRailNotifications, size: 22),
-                if (unreadNotifications > 0)
-                  span(
-                    classes: 'eduma-nav-badge eduma-nav-badge--rail',
-                    attributes: {'aria-label': '$unreadNotifications unread'},
-                    [.text(unreadNotifications > 99 ? '99+' : '$unreadNotifications')],
-                  ),
+                span(classes: 'main-home__rail-profile-avatar', [
+                  if (avatarUrl != null)
+                    img(src: avatarUrl, alt: component.session.name)
+                  else
+                    .text(mainHomeInitials(component.session.name)),
+                ]),
+                div(classes: 'main-home__rail-footer-copy', [
+                  strong([.text(component.session.name)]),
+                  if (username.isNotEmpty) span([.text('@$username')]),
+                ]),
+                if (isVerified) edumaIcon(EdumaIcons.verify, size: 15),
               ],
-            ),
-            button(
-              classes: 'main-home__rail-ai-chat',
-              type: ButtonType.button,
-              attributes: {
-                'aria-label': 'Start a new AI chat',
-                'title': 'New AI chat',
-              },
-              onClick: () => openAiChatOverlay(context),
-              [edumaIcon(EdumaIcons.sparkles, size: 21)],
-            ),
-            _profileAvatarLink(
-              component.session,
-              classes: activeTab == .profile ? 'main-home__rail-profile is-active' : 'main-home__rail-profile',
-              sizePx: 42,
             ),
           ]),
         ]),
@@ -249,21 +378,18 @@ class _MainHomeDesktopRailState extends State<MainHomeDesktopRail> {
           },
           [],
         ),
-        button(
-          classes: 'main-home__rail-toggle',
-          type: ButtonType.button,
-          attributes: {
-            'aria-label': _collapsed ? 'Expand navigation' : 'Collapse navigation',
-            'aria-controls': 'main-home-rail-inner',
-            'aria-expanded': '${!_collapsed}',
-            'title': _collapsed ? 'Expand navigation' : 'Collapse navigation',
-          },
-          onClick: () => _setCollapsed(!_collapsed),
-          [edumaIcon(_collapsed ? EdumaIcons.panelLeftOpen : EdumaIcons.panelLeftClose, size: 16)],
-        ),
       ],
     );
   }
+
+  Component _moreMenuLink(String to, Object icon, String label) => edumaLink(
+    to: to,
+    classes: 'main-home__rail-footer-row',
+    children: [
+      edumaIcon(icon, size: 17),
+      span([.text(label)]),
+    ],
+  );
 }
 
 Component _railItem({
@@ -271,6 +397,7 @@ Component _railItem({
   required String to,
   required Object icon,
   required bool active,
+  bool showDot = false,
 }) => edumaLink(
   to: to,
   classes: active ? 'main-home__rail-item is-active' : 'main-home__rail-item',
@@ -280,7 +407,10 @@ Component _railItem({
     if (active) 'aria-current': 'page',
   },
   children: [
-    span(classes: 'main-home__rail-pill', [edumaIcon(icon, size: 22)]),
+    span(classes: 'main-home__rail-pill', [
+      edumaIcon(icon, size: 22),
+      if (showDot) span(classes: 'main-home__rail-dot', []),
+    ]),
     span(classes: 'main-home__rail-label', [.text(label)]),
   ],
 );
@@ -601,39 +731,94 @@ Component _contextualMobileFab({
     );
   }
   if (showActionsMenu) {
-    return details(classes: 'main-home__mobile-action-menu', [
-      summary(
-        classes: 'main-home__mobile-fab main-home__mobile-action-trigger',
-        attributes: {'aria-label': 'Space actions'},
-        [edumaIcon(EdumaIcons.fabCreateSpace, size: 20)],
+    return _MobileFabActionMenu(
+      onOpenCreateSpace: onOpenCreateSpace,
+      onOpenJoinSpace: onOpenJoinSpace,
+    );
+  }
+  return button(
+    classes: 'main-home__mobile-fab',
+    type: ButtonType.button,
+    attributes: {'aria-label': 'Create Space'},
+    onClick: onOpenCreateSpace ?? onPrimaryAction ?? () {},
+    [edumaIcon(EdumaIcons.fabCreateSpace, size: 20)],
+  );
+}
+
+class _MobileFabActionMenu extends StatefulComponent {
+  const _MobileFabActionMenu({
+    this.onOpenCreateSpace,
+    this.onOpenJoinSpace,
+  });
+
+  final VoidCallback? onOpenCreateSpace;
+  final VoidCallback? onOpenJoinSpace;
+
+  @override
+  State<_MobileFabActionMenu> createState() => _MobileFabActionMenuState();
+}
+
+class _MobileFabActionMenuState extends State<_MobileFabActionMenu> {
+  bool _open = false;
+
+  void _close() => setState(() => _open = false);
+
+  @override
+  Component build(BuildContext context) => div(classes: 'main-home__mobile-action-menu', [
+    if (_open)
+      button(
+        type: ButtonType.button,
+        classes: 'main-home__mobile-action-backdrop',
+        attributes: {'aria-label': 'Close quick actions'},
+        onClick: _close,
+        [],
       ),
+    button(
+      type: ButtonType.button,
+      classes: 'main-home__mobile-fab main-home__mobile-action-trigger',
+      attributes: {'aria-label': 'Space actions', 'aria-expanded': '$_open'},
+      onClick: () => setState(() => _open = !_open),
+      [edumaIcon(_open ? EdumaIcons.closePlain : EdumaIcons.fabCreateSpace, size: 20)],
+    ),
+    if (_open)
       div(classes: 'main-home__mobile-actions', [
-        if (onOpenCreateSpace != null)
+        div(classes: 'main-home__mobile-action-grid', [
+          if (component.onOpenCreateSpace case final create?)
+            button(
+              type: ButtonType.button,
+              classes: 'main-home__mobile-action-grid-btn',
+              onClick: () {
+                _close();
+                create();
+              },
+              [edumaIcon(EdumaIcons.add, size: 19), span([.text('Create')])],
+            ),
+          if (component.onOpenJoinSpace case final join?)
+            button(
+              type: ButtonType.button,
+              classes: 'main-home__mobile-action-grid-btn',
+              onClick: () {
+                _close();
+                join();
+              },
+              [edumaIcon(EdumaIcons.login, size: 19), span([.text('Join')])],
+            ),
           button(
-            classes: 'main-home__mobile-action-item',
             type: ButtonType.button,
-            onClick: onOpenCreateSpace,
-            [
-              edumaIcon(EdumaIcons.add, size: 18),
-              span(classes: 'main-home__mobile-action-copy', [.text('Create Space')]),
-            ],
+            classes: 'main-home__mobile-action-grid-btn',
+            onClick: () {
+              _close();
+              openAiChatOverlay(context);
+            },
+            [edumaIcon(EdumaIcons.sparkles, size: 19), span([.text('New AI')])],
           ),
-        if (onOpenJoinSpace != null)
-          button(
-            classes: 'main-home__mobile-action-item',
-            type: ButtonType.button,
-            onClick: onOpenJoinSpace,
-            [
-              edumaIcon(EdumaIcons.login, size: 18),
-              span(classes: 'main-home__mobile-action-copy', [.text('Join Space')]),
-            ],
-          ),
+        ]),
         edumaLink(
           to: '/assistantHistory',
           classes: 'main-home__mobile-action-item',
           children: [
-            edumaIcon(EdumaIcons.sparkles, size: 18),
-            span(classes: 'main-home__mobile-action-copy', [.text('AI chats')]),
+            edumaIcon(EdumaIcons.messages2, size: 18),
+            span(classes: 'main-home__mobile-action-copy', [.text('AI chats & sets')]),
           ],
         ),
         edumaLink(
@@ -644,16 +829,24 @@ Component _contextualMobileFab({
             span(classes: 'main-home__mobile-action-copy', [.text('Recent pages')]),
           ],
         ),
+        edumaLink(
+          to: '/pinnedPagesSeeAll',
+          classes: 'main-home__mobile-action-item',
+          children: [
+            edumaIcon(EdumaIcons.pin, size: 18),
+            span(classes: 'main-home__mobile-action-copy', [.text('Pinned pages')]),
+          ],
+        ),
+        edumaLink(
+          to: '/activity',
+          classes: 'main-home__mobile-action-item',
+          children: [
+            edumaIcon(EdumaIcons.ranking, size: 18),
+            span(classes: 'main-home__mobile-action-copy', [.text('Activity & stats')]),
+          ],
+        ),
       ]),
-    ]);
-  }
-  return button(
-    classes: 'main-home__mobile-fab',
-    type: ButtonType.button,
-    attributes: {'aria-label': 'Create Space'},
-    onClick: onOpenCreateSpace ?? onPrimaryAction ?? () {},
-    [edumaIcon(EdumaIcons.fabCreateSpace, size: 20)],
-  );
+  ]);
 }
 
 Component mainHomeAvatar(

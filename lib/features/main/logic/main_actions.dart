@@ -1,5 +1,7 @@
 import '../../auth/data/auth_api.dart';
 import '../data/main_api.dart';
+import '../data/main_canvas.dart';
+import '../data/main_pinned_page.dart';
 import '../data/main_preferences.dart';
 import '../data/main_space.dart';
 import '../data/main_space_mutations.dart';
@@ -11,6 +13,18 @@ abstract final class MainActions {
       EdumaAuthApi.instance.restoreSession(forceRefresh: forceRefresh);
 
   static Future<MainHomeData> loadHome(EdumaSession session) => MainApi.instance.loadHome(session);
+
+  static Future<List<MainCanvas>> loadRecentCanvases({int limit = 30}) =>
+      MainApi.instance.loadRecentCanvases(limit: limit);
+
+  static Future<MainSpace?> ensurePersonalSpace({String currentUserId = ''}) =>
+      MainApi.instance.ensurePersonalSpace(currentUserId: currentUserId);
+
+  static Future<List<MainPinnedPage>> loadPinnedPages(List<MainSpace> spaces) =>
+      MainApi.instance.loadPinnedPages(spaces);
+
+  static Future<List<String>> setSpacePinnedPageIds(String spaceId, List<String> pageIds) =>
+      MainApi.instance.setSpacePinnedPageIds(spaceId, pageIds);
 
   static Future<MainSpacesPage> loadSpaces({
     required int page,

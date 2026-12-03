@@ -430,15 +430,15 @@
   align-items: center;
   gap: 12px;
   padding: 12px;
-  border: 1px solid rgb(20 21 34 / 5%);
+  border: 1px solid var(--eduma-border-subtle);
   border-radius: 16px;
-  background: white;
+  background: var(--eduma-surface);
 }
 
 .main-home__skeleton-avatar,
 .main-home__skeleton-lines span {
   display: block;
-  background: linear-gradient(100deg, #efedf4 20%, #f8f7fa 40%, #efedf4 60%);
+  background: linear-gradient(100deg, var(--eduma-skeleton-bg) 20%, var(--eduma-skeleton-shine) 40%, var(--eduma-skeleton-bg) 60%);
   background-size: 200% 100%;
   animation: main-home-shimmer 1.3s ease-in-out infinite;
 }
@@ -489,18 +489,18 @@
   justify-content: center;
   gap: 12px;
   padding: 24px;
-  border: 1px solid rgb(20 21 34 / 7%);
+  border: 1px solid var(--eduma-border);
   border-radius: 18px;
-  background: rgb(255 255 255 / 76%);
+  background: var(--eduma-surface-glass);
   text-align: center;
 }
 
 .main-home__empty-state > .eduma-icon {
-  color: #6a54d8;
+  color: var(--eduma-primary);
 }
 
 .main-home__empty-state strong {
-  color: #292838;
+  color: var(--eduma-text);
   font-size: 16px;
 }
 
@@ -508,7 +508,7 @@
 .main-home__session-state p {
   max-width: 420px;
   margin: 0;
-  color: #727484;
+  color: var(--eduma-text-muted);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -529,9 +529,9 @@
   justify-content: center;
   gap: 7px;
   padding: 0 14px;
-  border: 1px solid rgb(75 36 210 / 20%);
+  border: 1px solid color-mix(in srgb, var(--eduma-primary) 22%, transparent);
   border-radius: 999px;
-  background: #fff;
+  background: var(--eduma-surface);
   color: var(--main-primary);
   cursor: pointer;
   font: inherit;
@@ -566,9 +566,9 @@
   justify-content: center;
   gap: 8px;
   padding: 0 16px;
-  border: 1px solid rgb(75 36 210 / 18%);
+  border: 1px solid color-mix(in srgb, var(--eduma-primary) 20%, transparent);
   border-radius: 999px;
-  background: #fff;
+  background: var(--eduma-surface);
   color: var(--eduma-primary);
   cursor: pointer;
   font: inherit;

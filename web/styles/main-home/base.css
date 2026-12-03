@@ -35,8 +35,8 @@
   background: linear-gradient(
     to bottom,
     var(--eduma-bg) 0%,
-    rgb(239 238 244 / 92%) 72%,
-    rgb(239 238 244 / 0%) 100%
+    rgb(var(--eduma-bg-rgb) / 92%) 72%,
+    rgb(var(--eduma-bg-rgb) / 0%) 100%
   );
 }
 
@@ -78,7 +78,7 @@
 
 .main-home__greeting strong {
   overflow: hidden;
-  color: #242333;
+  color: var(--eduma-text);
   font-size: 16px;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -86,7 +86,7 @@
 }
 
 .main-home__greeting span {
-  color: #777989;
+  color: var(--eduma-text-muted);
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 0.6px;
@@ -125,7 +125,7 @@
   padding: 8px 10px;
   border: 1.5px solid var(--eduma-border);
   border-radius: 999px;
-  background: color-mix(in srgb, rgb(255 255 255 / 40%) 82%, #ffc107 18%);
+  background: color-mix(in srgb, var(--eduma-surface) 82%, var(--eduma-warning) 18%);
   backdrop-filter: blur(2px);
   color: var(--eduma-text);
   font-size: 15.5px;

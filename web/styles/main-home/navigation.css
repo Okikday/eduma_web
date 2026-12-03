@@ -21,11 +21,11 @@
   height: 68px;
   padding: 0 6px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 97%);
+  background: var(--eduma-surface-glass);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgb(20 21 34 / 10%);
-  box-shadow: 0 10px 26px rgb(16 24 40 / 8%);
+  border: 1px solid var(--eduma-card-border);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 12%);
 }
 
 .main-home__mobile-nav-item {
@@ -52,7 +52,7 @@
 }
 
 .main-home__mobile-nav-item.is-active {
-  background: rgb(20 21 34 / 15%);
+  background: var(--eduma-primary-soft);
   color: var(--eduma-primary);
   font-weight: 700;
   padding: 0 4px;
@@ -69,8 +69,8 @@
 }
 
 .main-home__mobile-fab {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   border: none;
   background: linear-gradient(135deg, var(--eduma-primary) 0%, var(--eduma-space-circle-2) 50%, #9dd7fb 100%);
@@ -90,14 +90,22 @@
   position: relative;
 }
 
+.main-home__mobile-action-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background: transparent;
+}
+
 .main-home__mobile-actions {
   position: absolute;
   right: 0;
   bottom: calc(100% + 12px);
-  min-width: 196px;
+  z-index: 31;
+  min-width: 224px;
   padding: 8px;
   border-radius: 20px;
-  background: rgb(255 255 255 / 96%);
+  background: var(--eduma-surface-glass);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--eduma-card-border);
@@ -105,6 +113,39 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.main-home__mobile-action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px dashed var(--eduma-border);
+}
+
+.main-home__mobile-action-grid-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 6px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--eduma-surface-alt);
+  color: var(--eduma-text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+}
+
+.main-home__mobile-action-grid-btn:hover {
+  background: var(--eduma-primary-soft);
+  color: var(--eduma-primary);
 }
 
 .main-home__mobile-action-item {

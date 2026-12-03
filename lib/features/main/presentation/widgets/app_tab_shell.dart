@@ -7,6 +7,7 @@ import '../../../auth/data/auth_api.dart';
 import 'calendar_agenda_panel.dart';
 import 'main_home_icons.dart';
 import 'main_home_navigation.dart';
+import 'quick_note_fab.dart';
 
 /// Shared shell for signed-in main tabs (`Calendar`, `Library`) and legacy
 /// transitional subpages before Steps 3–8 migrate them to `desktopSplitScaffold`
@@ -115,7 +116,7 @@ Component appTabShell({
             ...overlays,
           ],
         ]),
-        if (session != null && effectiveQuickNote) desktopQuickNoteFab(),
+        if (session != null && effectiveQuickNote) const QuickNoteFab(),
       ]),
       if (session != null && effectiveAgenda) const CalendarAgendaPanel(),
     ],

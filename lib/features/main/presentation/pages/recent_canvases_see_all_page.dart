@@ -58,9 +58,9 @@ class _RecentCanvasesSeeAllPageState extends State<RecentCanvasesSeeAllPage> {
         return;
       }
       setState(() => _session = session);
-      final home = await MainActions.loadHome(session);
+      final canvases = await MainActions.loadRecentCanvases(limit: 30);
       if (!mounted) return;
-      setState(() => _canvases = home.recentCanvases);
+      setState(() => _canvases = canvases);
     } on AuthApiException catch (error) {
       if (!mounted) return;
       setState(() => _sessionError = error.message);

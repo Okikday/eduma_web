@@ -4,7 +4,6 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../../../../core/presentation/desktop_scaffolds.dart';
-import '../../../../core/presentation/eduma_icons.dart';
 import '../../../../core/presentation/see_all_bottom_bar.dart';
 import '../../../auth/logic/auth_actions.dart';
 import '../../data/main_space.dart';
@@ -39,6 +38,11 @@ class _SpacesSeeAllPageState extends State<SpacesSeeAllPage> {
   Set<String> _pinningIds = const {};
   MainSpace? _menuSpace;
   bool _loading = false;
+  bool _loadingMore = false;
+  bool _hasMore = false;
+  int _page = 1;
+  int _searchGen = 0;
+  Timer? _searchTimer;
   String? _error;
 
   @override
@@ -47,12 +51,19 @@ class _SpacesSeeAllPageState extends State<SpacesSeeAllPage> {
     unawaited(_load());
   }
 
+  @override
+  void dispose() {
+    _searchTimer?.cancel();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() {
       _loadingSession = _session == null;
       _loading = true;
       _sessionError = null;
       _error = null;
+      _page = 1;
     });
 
     try {
@@ -63,11 +74,25 @@ class _SpacesSeeAllPageState extends State<SpacesSeeAllPage> {
         return;
       }
       setState(() => _session = session);
-      final home = await MainActions.loadHome(session);
-      if (!mounted) return;
-      setState(() {
-        _spaces = component.pinnedOnly ? home.pinnedSpaces : home.spaces;
-      });
+      if (component.pinnedOnly) {
+        final home = await MainActions.loadHome(session);
+        if (!mounted) return;
+        setState(() {
+          _spaces = home.pinnedSpaces;
+          _hasMore = false;
+        });
+      } else {
+        final pageResult = await MainActions.loadSpaces(
+          page: 1,
+          query: _query.trim(),
+          currentUserId: session.userId,
+        );
+        if (!mounted) return;
+        setState(() {
+          _spaces = pageResult.spaces;
+          _hasMore = pageResult.hasMore;
+        });
+      }
     } on AuthApiException catch (error) {
       if (!mounted) return;
       setState(() => _sessionError = error.message);
@@ -84,6 +109,62 @@ class _SpacesSeeAllPageState extends State<SpacesSeeAllPage> {
           _loading = false;
         });
       }
+    }
+  }
+
+  void _onQueryChanged(String q) {
+    _searchTimer?.cancel();
+    setState(() => _query = q);
+    if (component.pinnedOnly) return;
+    final gen = ++_searchGen;
+    _searchTimer = Timer(const Duration(milliseconds: 300), () async {
+      final session = _session;
+      if (session == null || !mounted || gen != _searchGen) return;
+      setState(() => _loading = true);
+      try {
+        final res = await MainActions.loadSpaces(
+          page: 1,
+          query: q.trim(),
+          currentUserId: session.userId,
+        );
+        if (!mounted || gen != _searchGen) return;
+        setState(() {
+          _spaces = res.spaces;
+          _page = 1;
+          _hasMore = res.hasMore;
+        });
+      } catch (_) {
+      } finally {
+        if (mounted && gen == _searchGen) setState(() => _loading = false);
+      }
+    });
+  }
+
+  Future<void> _loadMore() async {
+    final session = _session;
+    if (session == null || _loadingMore || !_hasMore || component.pinnedOnly) return;
+    setState(() => _loadingMore = true);
+    try {
+      final nextPage = _page + 1;
+      final res = await MainActions.loadSpaces(
+        page: nextPage,
+        query: _query.trim(),
+        currentUserId: session.userId,
+      );
+      if (!mounted) return;
+      final existingIds = _spaces.map((item) => item.id).toSet();
+      setState(() {
+        _spaces = [
+          ..._spaces,
+          for (final spaceItem in res.spaces)
+            if (!existingIds.contains(spaceItem.id)) spaceItem,
+        ];
+        _page = nextPage;
+        _hasMore = res.hasMore;
+      });
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -168,15 +249,28 @@ class _SpacesSeeAllPageState extends State<SpacesSeeAllPage> {
                     space,
                     onOpenMenu: (selected) => setState(() => _menuSpace = selected),
                   ),
+                if (_hasMore)
+                  div(classes: 'main-home__load-more', [
+                    button(
+                      classes: 'main-home__load-more-button',
+                      type: ButtonType.button,
+                      disabled: _loadingMore,
+                      onClick: () => unawaited(_loadMore()),
+                      [
+                        mainHomeIcon(.refresh),
+                        .text(_loadingMore ? 'Loading…' : 'Load more spaces'),
+                      ],
+                    ),
+                  ]),
               ]),
           ],
         ),
       ],
-      bottomFloatingBar: _session != null && _spaces.isNotEmpty
+      bottomFloatingBar: _session != null && (_spaces.isNotEmpty || _query.isNotEmpty)
           ? seeAllBottomBar(
               query: _query,
               hintText: component.pinnedOnly ? 'Search pinned spaces…' : 'Search spaces…',
-              onQueryChanged: (q) => setState(() => _query = q),
+              onQueryChanged: _onQueryChanged,
               filterActive: hasActiveFilter,
               filterMenuOpen: _filterMenuOpen,
               onToggleFilterMenu: () => setState(() => _filterMenuOpen = !_filterMenuOpen),

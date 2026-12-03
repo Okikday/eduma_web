@@ -4,11 +4,13 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../../../../core/data/eduma_memory_cache.dart';
+import '../../../../core/presentation/eduma_confirm_dialog.dart';
 import '../../../../core/presentation/eduma_icons.dart';
-import '../../../../core/presentation/eduma_link.dart';
+import '../../../../core/presentation/eduma_toast.dart';
 import '../../../../core/utils/date_formatters.dart';
 import '../../../calendar/logic/calendar_actions.dart';
 import '../../../calendar/presentation/widgets/calendar_create_dialog.dart';
+import '../../../calendar/presentation/widgets/calendar_modals.dart';
 import '../../../streak/data/streak_api.dart';
 import '../../../streak/data/streak_models.dart';
 
@@ -57,7 +59,12 @@ class _CalendarAgendaPanelState extends State<CalendarAgendaPanel> {
   List<CalendarEvent> _events = const [];
   Map<String, StreakDayEntry> _streakByDay = const {};
   bool _loading = true;
+  String? _error;
   bool _createOpen = false;
+  CalendarEvent? _selectedEvent;
+  CalendarEvent? _editingEvent;
+  CalendarEvent? _confirmDeleteEvent;
+  bool _deleting = false;
   int _generation = 0;
 
   static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -111,6 +118,7 @@ class _CalendarAgendaPanelState extends State<CalendarAgendaPanel> {
     setState(() {
       if (cached != null) _events = cached;
       _loading = cached == null;
+      _error = null;
     });
     try {
       final loaded = await CalendarActions.loadMonthEvents(month: month);
@@ -122,18 +130,47 @@ class _CalendarAgendaPanelState extends State<CalendarAgendaPanel> {
       });
     } catch (_) {
       if (!mounted || gen != _generation) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        if (_events.isEmpty) _error = 'Could not load events.';
+      });
     }
   }
 
   Future<void> _loadStreakDays() async {
+    final cached = EdumaMemoryCache.instance.streakSummary;
+    if (cached != null) {
+      setState(() => _streakByDay = _streakCalendarMap(cached.days));
+      return;
+    }
     try {
       final summary = await StreakApi.instance.loadMyStreak();
+      EdumaMemoryCache.instance.streakSummary = summary;
       if (!mounted) return;
       setState(() {
         _streakByDay = _streakCalendarMap(summary.days);
       });
     } catch (_) {}
+  }
+
+  Future<void> _deleteConfirmed(CalendarEvent event) async {
+    if (_deleting) return;
+    setState(() => _deleting = true);
+    try {
+      await CalendarActions.deleteEvent(event.id);
+      if (!mounted) return;
+      setState(() {
+        _confirmDeleteEvent = null;
+        _selectedEvent = null;
+      });
+      EdumaMemoryCache.instance.calendarMonths.remove(EdumaMemoryCache.monthKey(_visibleMonth));
+      EdumaToast.success('Session removed.');
+      unawaited(_loadMonth(_visibleMonth));
+    } catch (_) {
+      EdumaToast.error('Could not delete session.');
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
   }
 
   void _selectDate(DateTime date) {
@@ -248,7 +285,17 @@ class _CalendarAgendaPanelState extends State<CalendarAgendaPanel> {
           ]),
         ]),
         div(classes: 'eduma-agenda-panel__agenda', [
-          if (dayEvents.isEmpty && !_loading)
+          if (_error != null && dayEvents.isEmpty)
+            div(classes: 'eduma-agenda-panel__empty', [
+              strong([.text(_error!)]),
+              button(
+                classes: 'eduma-desktop-pill eduma-desktop-pill--outlined',
+                type: ButtonType.button,
+                onClick: () => unawaited(_loadMonth(_visibleMonth)),
+                [edumaIcon(EdumaIcons.refresh, size: 15), span([.text('Retry')])],
+              ),
+            ])
+          else if (dayEvents.isEmpty && !_loading)
             div(classes: 'eduma-agenda-panel__empty', [
               div(classes: 'eduma-agenda-panel__empty-icon', [
                 edumaIcon(EdumaIcons.calendarTick, size: 22),
@@ -262,7 +309,10 @@ class _CalendarAgendaPanelState extends State<CalendarAgendaPanel> {
               button(
                 classes: 'eduma-desktop-pill eduma-desktop-pill--primary eduma-agenda-panel__schedule-btn',
                 type: ButtonType.button,
-                onClick: () => setState(() => _createOpen = true),
+                onClick: () => setState(() {
+                  _editingEvent = null;
+                  _createOpen = true;
+                }),
                 [
                   edumaIcon(EdumaIcons.addCircle, size: 17),
                   span([.text('Schedule Event')]),
@@ -275,10 +325,42 @@ class _CalendarAgendaPanelState extends State<CalendarAgendaPanel> {
         CalendarCreateDialog(
           open: _createOpen,
           initialDate: _selectedDate,
-          onClose: () => setState(() => _createOpen = false),
+          editingEvent: _editingEvent,
+          onClose: () => setState(() {
+            _createOpen = false;
+            _editingEvent = null;
+          }),
           onCreated: (created) {
-            setState(() => _createOpen = false);
+            setState(() {
+              _createOpen = false;
+              _editingEvent = null;
+            });
+            EdumaMemoryCache.instance.calendarMonths.remove(EdumaMemoryCache.monthKey(_visibleMonth));
             unawaited(_loadMonth(_visibleMonth));
+          },
+        ),
+        calendarEventDetailModal(
+          event: _selectedEvent,
+          deleting: _deleting,
+          onClose: () => setState(() => _selectedEvent = null),
+          onEdit: (event) => setState(() {
+            _selectedEvent = null;
+            _editingEvent = event;
+            _createOpen = true;
+          }),
+          onDelete: (event) => setState(() => _confirmDeleteEvent = event),
+        ),
+        EdumaConfirmDialog(
+          id: 'agenda-delete-confirm',
+          open: _confirmDeleteEvent != null,
+          title: 'Delete session?',
+          message: _confirmDeleteEvent == null ? '' : 'Remove "${_confirmDeleteEvent!.title}" from your calendar?',
+          confirmLabel: 'Delete',
+          destructive: true,
+          onClose: () => setState(() => _confirmDeleteEvent = null),
+          onConfirm: () {
+            final target = _confirmDeleteEvent;
+            return target == null ? Future<void>.value() : _deleteConfirmed(target);
           },
         ),
       ],
@@ -320,13 +402,14 @@ class _CalendarAgendaPanelState extends State<CalendarAgendaPanel> {
   Component _agendaEventCard(CalendarEvent event, {required int index}) {
     final pastel = CalendarScheduleLogic.pastelStyleFor(event, indexOverride: index);
     final timeRange = '${formatShortClock(event.startTime)} – ${formatShortClock(event.endTime)}';
-    return edumaLink(
-      to: '/calendarTab',
+    return button(
+      type: ButtonType.button,
       classes: 'eduma-agenda-event',
       attributes: {
         'style': '--agenda-fill: ${pastel.fill}; --agenda-bar: ${pastel.accentBar}; --agenda-ink: ${pastel.text};',
       },
-      children: [
+      onClick: () => setState(() => _selectedEvent = event),
+      [
         span(classes: 'eduma-agenda-event__bar', attributes: {'aria-hidden': 'true'}, []),
         div(classes: 'eduma-agenda-event__body', [
           if (event.subject.isNotEmpty) span(classes: 'eduma-agenda-event__subject', [.text(event.subject)]),

@@ -1,6 +1,7 @@
 import '../../auth/data/auth_api.dart';
 import '../logic/space_invite_link.dart';
 import 'main_canvas.dart';
+import 'main_pinned_page.dart';
 import 'main_space.dart';
 import 'main_space_mutations.dart';
 
@@ -73,11 +74,19 @@ class MainApi {
     );
   }
 
-  Future<({List<MainCanvas> canvases, String? error})> _loadRecentCanvases() async {
+  Future<List<MainCanvas>> loadRecentCanvases({int limit = 30}) async {
+    final result = await _loadRecentCanvases(limit: limit);
+    if (result.error != null) throw MainApiException(result.error!);
+    return result.canvases;
+  }
+
+  Future<({List<MainCanvas> canvases, String? error})> _loadRecentCanvases({
+    int limit = 3,
+  }) async {
     try {
       final payload = await _authApi.getAuthenticated(
         '/spaces/pages/recent',
-        queryParameters: const {'limit': '3'},
+        queryParameters: {'limit': '$limit'},
       );
       Object? raw = payload['data'] ?? payload['pages'] ?? payload['items'];
       if (raw is Map) {
@@ -247,5 +256,120 @@ class MainApi {
       }
       rethrow;
     }
+  }
+
+  Future<MainSpace?> ensurePersonalSpace({String currentUserId = ''}) async {
+    try {
+      final payload = await _authApi.postAuthenticated('/spaces/personal');
+      final raw = payload['space'] ??
+          (payload['data'] is Map ? (payload['data'] as Map)['space'] ?? payload['data'] : payload['data']) ??
+          payload;
+      if (raw is Map && (raw['_id'] ?? raw['id']) != null) {
+        return MainSpace.fromMap(Map<String, dynamic>.from(raw), currentUserId: currentUserId);
+      }
+    } on AuthApiException catch (error) {
+      if (error.statusCode != 404 && error.statusCode != 405 && error.statusCode != 501) {
+        rethrow;
+      }
+    }
+    final list = await loadSpaces(page: 1, currentUserId: currentUserId);
+    for (final space in list.spaces) {
+      if (space.isPersonal || space.title.trim().toLowerCase() == 'my space') return space;
+    }
+    return createSpace(
+      title: 'My space',
+      description: 'Personal notes & quick captures',
+      currentUserId: currentUserId,
+    );
+  }
+
+  Future<List<String>> loadSpacePinnedPageIds(String spaceId) async {
+    try {
+      final payload = await _authApi.getAuthenticated(
+        '/spaces/${Uri.encodeComponent(spaceId)}/pages/pins',
+      );
+      final data = payload['data'] is Map ? payload['data'] as Map : payload;
+      final ids = data['pageIds'];
+      if (ids is List) {
+        return [
+          for (final id in ids)
+            if ('${id ?? ''}'.trim().isNotEmpty) '$id'.trim(),
+        ];
+      }
+    } on AuthApiException {
+      return const [];
+    }
+    return const [];
+  }
+
+  Future<List<String>> setSpacePinnedPageIds(String spaceId, List<String> pageIds) async {
+    final trimmed = pageIds.where((id) => id.trim().isNotEmpty).take(5).toList();
+    final payload = await _authApi.putAuthenticated(
+      '/spaces/${Uri.encodeComponent(spaceId)}/pages/pins',
+      body: {'pageIds': trimmed},
+    );
+    final data = payload['data'] is Map ? payload['data'] as Map : payload;
+    final ids = data['pageIds'];
+    if (ids is List) {
+      return [
+        for (final id in ids)
+          if ('${id ?? ''}'.trim().isNotEmpty) '$id'.trim(),
+      ];
+    }
+    return trimmed;
+  }
+
+  Future<List<MainPinnedPage>> loadPinnedPages(List<MainSpace> spaces) async {
+    final subset = spaces.take(10).toList();
+    if (subset.isEmpty) return const [];
+    final results = await Future.wait(
+      subset.map((space) async {
+        final ids = await loadSpacePinnedPageIds(space.id);
+        if (ids.isEmpty) return const <MainPinnedPage>[];
+        try {
+          final pagesPayload = await _authApi.getAuthenticated(
+            '/spaces/${Uri.encodeComponent(space.id)}/pages',
+          );
+          final data = pagesPayload['data'] is Map ? pagesPayload['data'] as Map : pagesPayload;
+          final rawPages = data['pages'] ?? data['items'] ?? pagesPayload['pages'] ?? const [];
+          if (rawPages is! List) return const <MainPinnedPage>[];
+          final byId = <String, Map<String, dynamic>>{};
+          for (final item in rawPages) {
+            if (item is Map) {
+              final map = Map<String, dynamic>.from(item);
+              final id = '${map['_id'] ?? map['id'] ?? ''}'.trim();
+              if (id.isNotEmpty) byId[id] = map;
+            }
+          }
+          final pinned = <MainPinnedPage>[];
+          for (final id in ids) {
+            final page = byId[id];
+            if (page == null) continue;
+            final typeStr = '${page['pageType'] ?? page['type'] ?? ''}'.toLowerCase();
+            final isCanvas =
+                typeStr.contains('canvas') || typeStr.contains('dynamic') || page['isDynamic'] == true;
+            pinned.add(
+              MainPinnedPage(
+                id: id,
+                spaceId: space.id,
+                spaceTitle: space.title,
+                title: ('${page['title'] ?? ''}').trim().isEmpty
+                    ? 'Untitled page'
+                    : '${page['title']}'.trim(),
+                type: isCanvas ? .dynamicCanvas : .staticPage,
+                previewUrl: (page['coverImage'] ?? page['coverUrl'] ?? page['previewUrl'])?.toString(),
+                updatedAt: DateTime.tryParse('${page['updatedAt'] ?? ''}'),
+              ),
+            );
+          }
+          return pinned;
+        } catch (_) {
+          return const <MainPinnedPage>[];
+        }
+      }),
+    );
+    final merged = [for (final list in results) ...list];
+    merged.sort((a, b) => (b.updatedAt ?? DateTime(2000)).compareTo(a.updatedAt ?? DateTime(2000)));
+    return merged;
   }
 }

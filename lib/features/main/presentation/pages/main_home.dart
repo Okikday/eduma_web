@@ -6,18 +6,21 @@ import 'package:jaspr/jaspr.dart';
 import '../../../ai/data/ai_history_api.dart';
 import '../../../ai/data/ai_history_models.dart';
 import '../../../auth/logic/auth_actions.dart';
+import '../../../auth/logic/sign_up_store.dart';
 import '../../../notifications/data/notifications_api.dart';
+import '../../../onboarding/data/onboarding_api.dart';
 import '../../../streak/data/streak_api.dart';
 import '../../data/main_api.dart';
 import '../../data/main_canvas.dart';
+import '../../data/main_pinned_page.dart';
 import '../../data/main_space.dart';
 import '../../data/main_space_mutations.dart';
 import '../../logic/main_actions.dart';
 import '../../logic/main_space_query.dart';
 import '../../logic/space_invite_link.dart';
+import '../../../../core/data/app_prefs_sync.dart';
 import '../../../../core/presentation/flutter_host.dart';
 import '../../../../core/data/eduma_memory_cache.dart';
-import '../../../../core/presentation/desktop_scaffolds.dart';
 import '../../../../core/presentation/eduma_link.dart';
 import '../widgets/calendar_agenda_panel.dart';
 import '../widgets/main_home_create_space_dialog.dart';
@@ -30,6 +33,7 @@ import '../widgets/main_home_notices.dart';
 import '../widgets/main_home_search_bar.dart';
 import '../widgets/main_home_space_context_menu.dart';
 import '../widgets/main_home_spaces_section.dart';
+import '../widgets/quick_note_fab.dart';
 
 class MainHomePage extends StatefulComponent {
   const MainHomePage({this.initialJoinCode = '', super.key});
@@ -48,7 +52,9 @@ class MainHomePageState extends State<MainHomePage> {
   List<MainSpace> _spaces = const [];
   List<MainSpace> _pinnedSpaces = const [];
   List<MainCanvas> _recentCanvases = const [];
+  List<MainPinnedPage> _pinnedPages = const [];
   List<AiHistoryEntry> _recentAiChats = const [];
+  bool _onboardingBannerDismissed = false;
   bool _loadingRecentAiChats = false;
   String? _recentAiChatsError;
   String? _recentCanvasesError;
@@ -201,6 +207,9 @@ class MainHomePageState extends State<MainHomePage> {
         _recentCanvasesError = result.recentCanvasesError;
         _hasMore = result.hasMore;
       });
+      if (AppPrefsSync.instance.showPinnedPages) {
+        unawaited(_loadPinnedPages(result.spaces));
+      }
     } on AuthApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } on MainApiException catch (error) {
@@ -210,6 +219,13 @@ class MainHomePageState extends State<MainHomePage> {
     }
   }
 
+  Future<void> _loadPinnedPages(List<MainSpace> spaces) async {
+    try {
+      final pinned = await MainActions.loadPinnedPages(spaces);
+      if (mounted) setState(() => _pinnedPages = pinned);
+    } catch (_) {}
+  }
+
   Future<void> _loadRecentAiChats() async {
     if (_loadingRecentAiChats) return;
     setState(() {
@@ -217,10 +233,10 @@ class MainHomePageState extends State<MainHomePage> {
       _recentAiChatsError = null;
     });
     try {
-      final entries = await AiHistoryApi.instance.listHistory(limit: 30);
+      final pageRes = await AiHistoryApi.instance.listHistory(limit: 30);
       if (!mounted) return;
       setState(() {
-        _recentAiChats = entries.where((entry) => entry.kind == .chat).take(4).toList();
+        _recentAiChats = pageRes.items.where((entry) => entry.kind == .chat).take(4).toList();
       });
     } on AuthApiException catch (error) {
       if (!mounted) return;
@@ -561,6 +577,7 @@ class MainHomePageState extends State<MainHomePage> {
           mainHomeDesktopRail(
             session,
             unreadNotifications: _unreadNotifications,
+            streakDays: _streakDays,
             sidebarContent: [
               mainHomeRailSection(
                 title: 'Recent canvases',
@@ -634,10 +651,38 @@ class MainHomePageState extends State<MainHomePage> {
                     onResend: () => unawaited(_resendVerification()),
                     onDismiss: () => setState(() => _emailVerificationDismissed = true),
                   ),
+                if (_query.trim().isEmpty &&
+                    !_onboardingBannerDismissed &&
+                    !OnboardingApi.currentProfile().isSettled &&
+                    !SignUpStore.hasDismissedAboutYou())
+                  div(classes: 'main-home__onboarding-card', [
+                    div(classes: 'main-home__onboarding-copy', [
+                      strong([.text('Tell Eduma about your study')]),
+                      span([.text('Set your school, level and goals so AI & study tools fit you.')]),
+                    ]),
+                    div(classes: 'main-home__onboarding-actions', [
+                      button(
+                        type: ButtonType.button,
+                        classes: 'eduma-desktop-pill',
+                        onClick: () {
+                          setState(() => _onboardingBannerDismissed = true);
+                          unawaited(OnboardingApi.dismissAboutYou());
+                        },
+                        [.text('Not now')],
+                      ),
+                      edumaLink(
+                        to: '/profileSetup',
+                        classes: 'eduma-desktop-pill eduma-desktop-pill--primary',
+                        children: [.text('Personalise')],
+                      ),
+                    ]),
+                  ]),
                 if (_query.trim().isEmpty && _recentCanvasesError != null)
                   mainHomeNotice(_recentCanvasesError!, isError: true),
                 if (_query.trim().isEmpty && _filter == .all && !_searchFocused)
                   div(key: const ValueKey('main-home-highlights'), classes: 'main-home__highlights', [
+                    if (AppPrefsSync.instance.showPinnedPages && _pinnedPages.isNotEmpty)
+                      mainHomePinnedPagesSection(_pinnedPages),
                     if (_recentCanvases.isNotEmpty) mainHomeRecentCanvasSection(_recentCanvases),
                     if (_pinnedSpaces.isNotEmpty)
                       mainHomePinnedSection(
@@ -729,7 +774,7 @@ class MainHomePageState extends State<MainHomePage> {
               ),
             ],
           ]),
-          if (session != null) desktopQuickNoteFab(),
+          if (session != null) const QuickNoteFab(),
         ]),
         if (session != null) const CalendarAgendaPanel(),
       ],

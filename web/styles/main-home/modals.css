@@ -319,13 +319,8 @@ dialog.eduma-modal::before {
 }
 
 .eduma-modal__btn--primary:disabled {
-  background: rgb(16 24 40 / 9%);
-  color: rgb(20 21 34 / 38%);
-}
-
-:root[data-theme="dark"] .eduma-modal__btn--primary:disabled {
-  background: rgb(255 255 255 / 10%);
-  color: rgb(255 255 255 / 38%);
+  background: var(--eduma-disabled-bg);
+  color: var(--eduma-disabled-fg);
 }
 
 .eduma-modal__btn--primary:hover:not(:disabled) {
@@ -422,16 +417,12 @@ dialog.eduma-modal--confirm::before {
 }
 
 .eduma-modal__btn--tonal {
-  background: rgb(16 24 40 / 9%);
+  background: var(--eduma-disabled-bg);
   color: var(--eduma-text);
 }
 
-:root[data-theme="dark"] .eduma-modal__btn--tonal {
-  background: rgb(255 255 255 / 10%);
-}
-
 .eduma-modal__btn--tonal:hover:not(:disabled) {
-  background: rgb(16 24 40 / 13%);
+  background: color-mix(in srgb, var(--eduma-disabled-bg) 130%, transparent);
 }
 
 /* Re-declared after .eduma-modal__btn (this file loads after spaces.css). */
@@ -569,15 +560,11 @@ dialog.eduma-modal--confirm::before {
   padding: 10px 14px 10px 12px;
   border: 1px solid transparent;
   border-radius: 14px;
-  background: rgb(255 255 255 / 55%);
+  background: color-mix(in srgb, var(--eduma-surface) 60%, transparent);
   color: var(--eduma-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-:root[data-theme="dark"] .eduma-sheet__tile {
-  background: rgb(255 255 255 / 5%);
 }
 
 .eduma-sheet__tile:hover {
@@ -657,7 +644,7 @@ dialog.eduma-modal--confirm::before {
   height: 34px;
   flex: none;
   border-radius: 999px;
-  background: rgb(16 24 40 / 6%);
+  background: var(--eduma-hover-wash);
   color: var(--eduma-text-secondary);
 }
 
@@ -670,7 +657,7 @@ dialog.eduma-modal--confirm::before {
   flex: none;
   margin: 0;
   border-radius: 999px;
-  background: rgb(16 24 40 / 10%);
+  background: var(--eduma-disabled-bg);
   cursor: pointer;
   transition: background-color 160ms ease;
 }
