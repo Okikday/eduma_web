@@ -44,6 +44,100 @@ class SpaceSettings {
       membersCanInvite: raw['membersCanInvite'] != false,
     );
   }
+
+  Map<String, Object?> toMap() => {
+    'membersCanEditDetails': membersCanEditDetails,
+    'membersCanAddPages': membersCanAddPages,
+    'membersCanAddEvents': membersCanAddEvents,
+    'membersCanInvite': membersCanInvite,
+  };
+}
+
+class SpaceUserSearchResult {
+  const SpaceUserSearchResult({
+    required this.id,
+    required this.name,
+    this.username,
+    this.avatarUrl,
+    this.isVerified = false,
+  });
+
+  final String id;
+  final String name;
+  final String? username;
+  final String? avatarUrl;
+  final bool isVerified;
+
+  factory SpaceUserSearchResult.fromMap(Map<String, dynamic> map) => SpaceUserSearchResult(
+    id: '${map['_id'] ?? map['id'] ?? ''}'.trim(),
+    name: _optionalText(map['name'] ?? map['fullName'] ?? map['displayName']) ?? 'Eduma user',
+    username: _optionalText(map['username']),
+    avatarUrl: _safeImageUrl(map['avatarUrl'] ?? map['profilePic'] ?? map['photoUrl']),
+    isVerified: _verifiedFlag(map),
+  );
+}
+
+class SpacePendingInvite {
+  const SpacePendingInvite({
+    required this.id,
+    required this.userName,
+    this.username,
+    this.avatarUrl,
+    this.createdAt,
+  });
+
+  final String id;
+  final String userName;
+  final String? username;
+  final String? avatarUrl;
+  final DateTime? createdAt;
+
+  factory SpacePendingInvite.fromMap(Map<String, dynamic> map) {
+    final user = map['user'] is Map
+        ? Map<String, dynamic>.from(map['user'] as Map)
+        : (map['invitee'] is Map ? Map<String, dynamic>.from(map['invitee'] as Map) : const <String, dynamic>{});
+    return SpacePendingInvite(
+      id: '${map['_id'] ?? map['id'] ?? ''}'.trim(),
+      userName: _optionalText(user['name'] ?? map['name'] ?? map['email'] ?? map['username']) ?? 'Invited user',
+      username: _optionalText(user['username'] ?? map['username']),
+      avatarUrl: _safeImageUrl(user['avatarUrl'] ?? user['profilePic']),
+      createdAt: DateTime.tryParse('${map['createdAt'] ?? ''}')?.toLocal(),
+    );
+  }
+}
+
+class SpaceJoinRequest {
+  const SpaceJoinRequest({
+    required this.id,
+    required this.userId,
+    required this.userName,
+    this.username,
+    this.avatarUrl,
+    this.createdAt,
+  });
+
+  final String id;
+  final String userId;
+  final String userName;
+  final String? username;
+  final String? avatarUrl;
+  final DateTime? createdAt;
+
+  factory SpaceJoinRequest.fromMap(Map<String, dynamic> map) {
+    final user = map['user'] is Map
+        ? Map<String, dynamic>.from(map['user'] as Map)
+        : (map['requester'] is Map
+            ? Map<String, dynamic>.from(map['requester'] as Map)
+            : const <String, dynamic>{});
+    return SpaceJoinRequest(
+      id: '${map['_id'] ?? map['id'] ?? ''}'.trim(),
+      userId: '${user['_id'] ?? user['id'] ?? map['userId'] ?? ''}'.trim(),
+      userName: _optionalText(user['name'] ?? map['name'] ?? map['userName']) ?? 'Eduma learner',
+      username: _optionalText(user['username'] ?? map['username']),
+      avatarUrl: _safeImageUrl(user['avatarUrl'] ?? user['profilePic']),
+      createdAt: DateTime.tryParse('${map['createdAt'] ?? ''}')?.toLocal(),
+    );
+  }
 }
 
 class SpaceDetailData {
@@ -147,6 +241,9 @@ class SpaceDetailData {
   SpaceDetailData copyWith({
     String? title,
     String? description,
+    String? coverUrl,
+    bool clearCover = false,
+    SpaceSettings? settings,
     bool? isPinned,
     String? inviteCode,
     DateTime? inviteCodeExpiresAt,
@@ -156,14 +253,14 @@ class SpaceDetailData {
     ownerId: ownerId,
     title: title ?? this.title,
     description: description ?? this.description,
-    coverUrl: coverUrl,
+    coverUrl: clearCover ? null : (coverUrl ?? this.coverUrl),
     memberCount: memberCount ?? this.memberCount,
     isPinned: isPinned ?? this.isPinned,
     isPersonal: isPersonal,
     isVerified: isVerified,
     inviteCode: inviteCode ?? this.inviteCode,
     inviteCodeExpiresAt: inviteCodeExpiresAt ?? this.inviteCodeExpiresAt,
-    settings: settings,
+    settings: settings ?? this.settings,
     role: role,
     adminIds: adminIds,
     onlineMemberIds: onlineMemberIds,
@@ -253,13 +350,19 @@ class SpacePage {
     );
   }
 
-  SpacePage copyWith({String? title, String? description, bool? isArchived}) => SpacePage(
+  SpacePage copyWith({
+    String? title,
+    String? description,
+    bool? isArchived,
+    String? coverImage,
+    bool clearCover = false,
+  }) => SpacePage(
     id: id,
     spaceId: spaceId,
     title: title ?? this.title,
     description: description ?? this.description,
     pageType: pageType,
-    coverImage: coverImage,
+    coverImage: clearCover ? null : (coverImage ?? this.coverImage),
     previewUrl: previewUrl,
     isArchived: isArchived ?? this.isArchived,
     checklistDone: checklistDone,

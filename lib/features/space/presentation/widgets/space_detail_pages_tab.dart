@@ -19,6 +19,7 @@ Component spaceDetailPagesTab({
   required bool canCreatePage,
   required bool selecting,
   required Set<String> selectedPageIds,
+  Set<String> pinnedPageIds = const {},
   required Set<String> mutatingPageIds,
   required ValueChanged<SpacePageFilter> onSelectFilter,
   required VoidCallback onOpenCreatePage,
@@ -80,6 +81,7 @@ Component spaceDetailPagesTab({
               page: page,
               gridView: gridView,
               busy: mutatingPageIds.contains(page.id),
+              pinned: pinnedPageIds.contains(page.id),
               selecting: selecting,
               selected: selectedPageIds.contains(page.id),
               onToggleSelect: () => onToggleSelectPage(page),
@@ -103,6 +105,7 @@ Component _spacePageCard({
   required SpacePage page,
   required bool gridView,
   required bool busy,
+  bool pinned = false,
   required bool selecting,
   required bool selected,
   required VoidCallback onToggleSelect,
@@ -145,9 +148,12 @@ Component _spacePageCard({
 
   final description = page.description?.trim();
 
-  final infoBody = gridView
+    final infoBody = gridView
       ? div(classes: 'space-detail__card-body space-detail__card-body--grid', [
-          strong(classes: 'space-detail__card-title', [.text(page.title)]),
+          div(classes: 'space-detail__page-title-line', [
+            strong(classes: 'space-detail__card-title', [.text(page.title)]),
+            if (pinned) edumaIcon(EdumaIcons.pinSolid, size: 13),
+          ]),
           span(classes: 'space-detail__card-meta', [
             .text(_pageEditedLabel(page.updatedAt)),
           ]),
@@ -155,6 +161,7 @@ Component _spacePageCard({
       : div(classes: 'space-detail__card-body', [
           div(classes: 'space-detail__page-title-line', [
             strong(classes: 'space-detail__card-title', [.text(page.title)]),
+            if (pinned) edumaIcon(EdumaIcons.pinSolid, size: 13),
             span(
               classes: page.pageType.isDynamic
                   ? 'space-detail__type-pill space-detail__type-pill--canvas'

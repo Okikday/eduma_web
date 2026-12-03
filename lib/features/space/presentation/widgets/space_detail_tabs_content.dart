@@ -8,9 +8,31 @@ import 'package:web/web.dart' as web;
 import '../../../../core/presentation/desktop_scaffolds.dart';
 import '../../../../core/presentation/eduma_icons.dart';
 import '../../../../core/presentation/eduma_link.dart';
+import '../../../auth/data/auth_api.dart' show edumaApiBaseUrl;
 import '../../data/space_detail_models.dart';
 import 'space_detail_members_tab.dart';
 import 'space_detail_pages_tab.dart';
+
+enum SpaceAssetTypeFilter {
+  all('All'),
+  image('Images'),
+  pdf('PDFs'),
+  document('Docs'),
+  media('Audio & Video');
+
+  const SpaceAssetTypeFilter(this.label);
+
+  final String label;
+}
+
+enum SpacePageSort {
+  recent('Recently edited'),
+  title('Title A–Z');
+
+  const SpacePageSort(this.label);
+
+  final String label;
+}
 
 /// Shared `Pages | Assets | Events` segmented toolbar (desktop & mobile) matching
 /// `SpaceDesktopToolbar`, `SpaceTabBar`, and `SpaceSelectionBar` in `../eduma`.
@@ -38,9 +60,14 @@ Component spaceDetailTabToolbar({
   required VoidCallback onToggleSelectAll,
   required VoidCallback onArchiveSelected,
   required VoidCallback onDeleteSelected,
+  VoidCallback? onShareSelected,
+  VoidCallback? onUploadAsset,
+  bool uploadingAsset = false,
   required VoidCallback onOpenCreatePage,
   required VoidCallback onOpenCreateEvent,
   required VoidCallback onToggleView,
+  SpacePageSort pageSort = .recent,
+  ValueChanged<SpacePageSort>? onSelectPageSort,
 }) {
   if (selectingPages && activeTabIndex == 0) {
     final hasSelection = selectedPagesCount > 0;
@@ -68,6 +95,15 @@ Component spaceDetailTabToolbar({
           onClick: onToggleSelectAll,
           [.text(allVisibleSelected ? 'Deselect all' : 'Select all')],
         ),
+        if (onShareSelected != null)
+          button(
+            classes: 'space-detail__tool-btn',
+            type: ButtonType.button,
+            disabled: !hasSelection,
+            attributes: {'aria-label': 'Share selected links', 'title': 'Share links'},
+            onClick: onShareSelected,
+            [edumaIcon(EdumaIcons.share, size: 17)],
+          ),
         if (canManagePages) ...[
           button(
             classes: 'space-detail__tool-btn',
@@ -197,18 +233,41 @@ Component spaceDetailTabToolbar({
                           ]),
                       ],
                     ),
-                if (pageFilter != .all)
+                if (onSelectPageSort != null) ...[
+                  div(classes: 'space-detail__filter-section-label', [.text('SORT BY')]),
+                  for (final sOpt in SpacePageSort.values)
+                    button(
+                      classes: 'space-detail__filter-option',
+                      type: ButtonType.button,
+                      onClick: () {
+                        onSelectPageSort(sOpt);
+                        onToggleFilterMenu(false);
+                      },
+                      [
+                        span(classes: 'space-detail__filter-option-icon', [
+                          edumaIcon(sOpt == .recent ? EdumaIcons.clock : EdumaIcons.sort, size: 16),
+                        ]),
+                        span(classes: 'space-detail__filter-option-label', [.text(sOpt.label)]),
+                        if (pageSort == sOpt)
+                          span(classes: 'space-detail__filter-option-check', [
+                            edumaIcon(EdumaIcons.check, size: 15),
+                          ]),
+                      ],
+                    ),
+                ],
+                if (pageFilter != .all || pageSort != .recent)
                   div(classes: 'space-detail__filter-reset-wrap', [
                     button(
                       classes: 'space-detail__filter-reset',
                       type: ButtonType.button,
                       onClick: () {
                         onSelectPageFilter(.all);
+                        onSelectPageSort?.call(.recent);
                         onToggleFilterMenu(false);
                       },
                       [
                         edumaIcon(EdumaIcons.refresh, size: 15),
-                        span([.text('Reset filter')]),
+                        span([.text('Reset')]),
                       ],
                     ),
                   ]),
@@ -216,6 +275,17 @@ Component spaceDetailTabToolbar({
             ),
           ],
         ]),
+      if (activeTabIndex == 0 || activeTabIndex == 1)
+        button(
+          classes: 'space-detail__tool-btn',
+          type: ButtonType.button,
+          attributes: {
+            'aria-label': gridView ? 'Switch to list view' : 'Switch to grid view',
+            'title': gridView ? 'List view' : 'Grid view',
+          },
+          onClick: onToggleView,
+          [edumaIcon(gridView ? EdumaIcons.list : EdumaIcons.grid, size: 17)],
+        ),
       if (activeTabIndex == 0 && visiblePagesCount > 0 && canManagePages)
         button(
           classes: 'space-detail__tool-btn space-detail__tool-btn--select',
@@ -246,6 +316,14 @@ Component spaceDetailTabToolbar({
           variant: .primary,
           classes: 'space-detail__toolbar-add',
           onPressed: onOpenCreatePage,
+        )
+      else if (activeTabIndex == 1 && canAddPages && onUploadAsset != null)
+        desktopPillButton(
+          icon: EdumaIcons.documentUpload,
+          label: uploadingAsset ? 'Uploading…' : 'Upload file',
+          variant: .primary,
+          classes: 'space-detail__toolbar-add',
+          onPressed: onUploadAsset,
         )
       else if (activeTabIndex == 2 && canAddEvents)
         desktopPillButton(
@@ -280,19 +358,33 @@ Component spaceDetailTabToolbar({
   ]);
 }
 
-/// Modal dialog showing options for a page (`Open`, `Archive/Restore`, `Delete`).
+/// Modal dialog showing complete options for a page (`Open`, `Pin/Unpin`, `Rename`,
+/// `Copy to space`, `Version history`, `Page details`, `Report`, `Archive/Restore`, `Delete`).
 Component spacePageOptionsModal({
   required SpacePage? page,
   required bool canManagePages,
   required bool busy,
+  bool isPinned = false,
   required VoidCallback onClose,
   required ValueChanged<SpacePage> onCopyPageLink,
   required ValueChanged<SpacePage> onSelectPage,
+  ValueChanged<SpacePage>? onTogglePinPage,
+  ValueChanged<SpacePage>? onRenamePage,
+  ValueChanged<SpacePage>? onCopyToSpace,
+  ValueChanged<SpacePage>? onReportPage,
   required ValueChanged<SpacePage> onToggleArchive,
   required ValueChanged<SpacePage> onDeletePage,
 }) {
   if (page == null) return .empty();
   final route = spacePageRoutePath(page);
+  final detailsRoute = Uri(
+    path: '/pageDetails',
+    queryParameters: {'spaceId': page.spaceId, 'pageId': page.id},
+  ).toString();
+  final historyRoute = Uri(
+    path: '/versionHistory',
+    queryParameters: {'spaceId': page.spaceId, 'pageId': page.id},
+  ).toString();
   return div(
     classes: 'space-detail__modal-backdrop',
     attributes: {'role': 'dialog', 'aria-modal': 'true', 'aria-label': 'Page options'},
@@ -326,6 +418,20 @@ Component spacePageOptionsModal({
               edumaIcon(EdumaIcons.chevronRight, size: 14),
             ],
           ),
+          if (onTogglePinPage != null)
+            button(
+              classes: 'space-detail__option-row',
+              type: ButtonType.button,
+              disabled: busy,
+              onClick: () {
+                onClose();
+                onTogglePinPage(page);
+              },
+              [
+                edumaIcon(isPinned ? EdumaIcons.pinOff : EdumaIcons.pin, size: 18),
+                span([.text(isPinned ? 'Unpin page' : 'Pin page')]),
+              ],
+            ),
           button(
             classes: 'space-detail__option-row',
             type: ButtonType.button,
@@ -335,7 +441,38 @@ Component spacePageOptionsModal({
             },
             [
               edumaIcon(EdumaIcons.copyLink, size: 18),
-              span([.text('Copy page link')]),
+              span([.text('Share / Copy link')]),
+            ],
+          ),
+          if (onCopyToSpace != null)
+            button(
+              classes: 'space-detail__option-row',
+              type: ButtonType.button,
+              onClick: () {
+                onClose();
+                onCopyToSpace(page);
+              },
+              [
+                edumaIcon(EdumaIcons.copy, size: 18),
+                span([.text('Copy to another space')]),
+              ],
+            ),
+          edumaLink(
+            to: detailsRoute,
+            classes: 'space-detail__option-row',
+            children: [
+              edumaIcon(EdumaIcons.infoCircle, size: 18),
+              span([.text('Page details')]),
+              edumaIcon(EdumaIcons.chevronRight, size: 14),
+            ],
+          ),
+          edumaLink(
+            to: historyRoute,
+            classes: 'space-detail__option-row',
+            children: [
+              edumaIcon(EdumaIcons.clock, size: 18),
+              span([.text('Version history')]),
+              edumaIcon(EdumaIcons.chevronRight, size: 14),
             ],
           ),
           button(
@@ -351,6 +488,20 @@ Component spacePageOptionsModal({
             ],
           ),
           if (canManagePages) ...[
+            if (onRenamePage != null)
+              button(
+                classes: 'space-detail__option-row',
+                type: ButtonType.button,
+                disabled: busy,
+                onClick: () {
+                  onClose();
+                  onRenamePage(page);
+                },
+                [
+                  edumaIcon(EdumaIcons.edit, size: 18),
+                  span([.text('Rename / Edit details')]),
+                ],
+              ),
             button(
               classes: 'space-detail__option-row',
               type: ButtonType.button,
@@ -378,6 +529,19 @@ Component spacePageOptionsModal({
               ],
             ),
           ],
+          if (onReportPage != null)
+            button(
+              classes: 'space-detail__option-row space-detail__option-row--danger',
+              type: ButtonType.button,
+              onClick: () {
+                onClose();
+                onReportPage(page);
+              },
+              [
+                edumaIcon(EdumaIcons.flag03, size: 18),
+                span([.text('Report page')]),
+              ],
+            ),
         ]),
       ]),
     ],
@@ -389,45 +553,81 @@ Component spaceDetailAssetsTab({
   required List<SpaceAsset> assets,
   required String query,
   required bool gridView,
+  SpaceAssetTypeFilter assetFilter = .all,
+  ValueChanged<SpaceAssetTypeFilter>? onSelectAssetFilter,
+  ValueChanged<SpaceAsset>? onOpenAssetOptions,
+  bool canUpload = false,
+  VoidCallback? onUploadAsset,
+  bool uploading = false,
 }) {
   final term = query.trim().toLowerCase();
-  final visible = term.isEmpty
-      ? assets
-      : assets
-            .where(
-              (asset) =>
-                  asset.displayName.toLowerCase().contains(term) ||
-                  (asset.pageTitle?.toLowerCase().contains(term) ?? false),
-            )
-            .toList();
+  final visible = assets.where((asset) {
+    final ext = asset.extension.toLowerCase();
+    final typ = asset.assetType.toLowerCase();
+    final matchesType = switch (assetFilter) {
+      .all => true,
+      .image => typ == 'image' || {'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'}.contains(ext),
+      .pdf => ext == 'pdf' || typ == 'pdf',
+      .document => ext != 'pdf' && typ != 'image' && typ != 'audio' && typ != 'video',
+      .media => typ == 'audio' || typ == 'video' || {'mp3', 'm4a', 'wav', 'mp4', 'webm', 'mov'}.contains(ext),
+    };
+    if (!matchesType) return false;
+    if (term.isEmpty) return true;
+    return asset.displayName.toLowerCase().contains(term) || (asset.pageTitle?.toLowerCase().contains(term) ?? false);
+  }).toList();
 
-  if (visible.isEmpty) {
-    return div(classes: 'space-detail__empty-pane', [
-      span(classes: 'space-detail__empty-icon', [
-        edumaIcon(term.isEmpty ? EdumaIcons.folderOpen : EdumaIcons.searchStatus, size: 26),
+  return div(classes: 'space-detail__assets-pane', [
+    if (onSelectAssetFilter != null)
+      div(classes: 'space-detail__asset-filter-row', [
+        for (final f in SpaceAssetTypeFilter.values)
+          button(
+            type: ButtonType.button,
+            classes: assetFilter == f ? 'eduma-pill-button is-active' : 'eduma-pill-button',
+            onClick: () => onSelectAssetFilter(f),
+            [.text(f.label)],
+          ),
       ]),
-      h3([.text(term.isEmpty ? 'No Assets In Space' : 'No Matching Assets')]),
-      p([
-        .text(
-          term.isEmpty
-              ? 'Documents, diagrams, code snippets, and resources uploaded to pages will appear here for quick access.'
-              : 'Try adjusting your search query or filter criteria to find the asset.',
-        ),
-      ]),
-    ]);
-  }
-
-  return div(
-    classes: [
-      'space-detail__cards-list',
-      if (gridView) 'space-detail__cards-list--grid',
-      if (gridView) 'space-detail__cards-list--assets-grid',
-    ].join(' '),
-    [for (final asset in visible) _assetCard(asset, gridView: gridView)],
-  );
+    if (visible.isEmpty)
+      div(classes: 'space-detail__empty-pane', [
+        span(classes: 'space-detail__empty-icon', [
+          edumaIcon(term.isEmpty ? EdumaIcons.folderOpen : EdumaIcons.searchStatus, size: 26),
+        ]),
+        h3([.text(term.isEmpty ? 'No Assets In Space' : 'No Matching Assets')]),
+        p([
+          .text(
+            term.isEmpty
+                ? 'Documents, diagrams, code snippets, and resources uploaded to pages will appear here for quick access.'
+                : 'Try adjusting your search query or filter criteria to find the asset.',
+          ),
+        ]),
+        if (canUpload && onUploadAsset != null && term.isEmpty)
+          desktopPillButton(
+            icon: EdumaIcons.documentUpload,
+            label: uploading ? 'Uploading…' : 'Upload file',
+            variant: .primary,
+            onPressed: onUploadAsset,
+          ),
+      ])
+    else
+      div(
+        classes: [
+          'space-detail__cards-list',
+          if (gridView) 'space-detail__cards-list--grid',
+          if (gridView) 'space-detail__cards-list--assets-grid',
+        ].join(' '),
+        [
+          for (final asset in visible)
+            _assetCard(asset, gridView: gridView, onOpenOptions: onOpenAssetOptions),
+        ],
+      ),
+  ]);
 }
 
-Component _assetCard(SpaceAsset asset, {required bool gridView}) {
+Component _assetCard(
+  SpaceAsset asset, {
+  required bool gridView,
+  ValueChanged<SpaceAsset>? onOpenOptions,
+}) {
   final ext = asset.extension.toUpperCase();
   final date = _formatMonthDay(asset.createdAt);
   final head = [
@@ -475,28 +675,48 @@ Component _assetCard(SpaceAsset asset, {required bool gridView}) {
     if (gridView) 'space-detail__asset-card--grid',
   ].join(' ');
   if (!safeUrl) return div(classes: classes, inner);
-  if (isLink) {
-    return a(
-      href: uri.toString(),
-      target: Target.blank,
-      attributes: {
-        'rel': 'noopener noreferrer',
-        'title': 'Open ${asset.displayName}',
-      },
-      classes: classes,
-      inner,
-    );
-  }
-
   final previewRoute = Uri(
     path: '/filePreview',
     queryParameters: {'spaceId': asset.spaceId, 'assetId': asset.id},
   ).toString();
-  return edumaLink(
-    to: previewRoute,
+  final linkChild = isLink
+      ? a(
+          href: uri.toString(),
+          target: Target.blank,
+          attributes: {
+            'rel': 'noopener noreferrer',
+            'title': 'Open ${asset.displayName}',
+          },
+          classes: 'space-detail__card-main-link',
+          inner,
+        )
+      : edumaLink(
+          to: previewRoute,
+          classes: 'space-detail__card-main-link',
+          attributes: {'aria-label': 'Preview ${asset.displayName}'},
+          children: inner,
+        );
+
+  if (onOpenOptions == null) return linkChild;
+
+  return div(
     classes: classes,
-    attributes: {'aria-label': 'Preview ${asset.displayName}'},
-    children: inner,
+    events: {
+      'contextmenu': (event) {
+        event.preventDefault();
+        onOpenOptions(asset);
+      },
+    },
+    [
+      linkChild,
+      button(
+        type: ButtonType.button,
+        classes: 'space-detail__more-btn',
+        attributes: {'aria-label': 'Options for ${asset.displayName}'},
+        onClick: () => onOpenOptions(asset),
+        [edumaIcon(EdumaIcons.moreHorizontal, size: 16)],
+      ),
+    ],
   );
 }
 
@@ -528,7 +748,9 @@ String? _assetPreviewUrl(SpaceAsset asset, Uri? uri, bool safeUrl) {
             uri.pathSegments[1] == 'd'
       ? uri.pathSegments[2]
       : null;
-  return driveId == null ? null : Uri.https('drive.google.com', '/thumbnail', {'id': driveId, 'sz': 'w480'}).toString();
+  return driveId == null
+      ? null
+      : '${edumaApiBaseUrl.replaceAll(RegExp(r'/$'), '')}/uploads/drive/${Uri.encodeComponent(driveId)}/thumbnail?sz=w480';
 }
 
 /// Events tab matching `SpaceEventsList` + `SpaceEventCard` in `../eduma`.
@@ -537,6 +759,8 @@ Component spaceDetailEventsTab({
   required String query,
   required bool canAddEvents,
   required VoidCallback onOpenCreateEvent,
+  ValueChanged<SpaceEvent>? onSelectEvent,
+  String? highlightEventId,
 }) {
   final term = query.trim().toLowerCase();
   final visible = term.isEmpty
@@ -571,32 +795,47 @@ Component spaceDetailEventsTab({
   }
 
   return div(classes: 'space-detail__cards-list', [
-    for (final event in visible) _eventCard(event),
+    for (final event in visible)
+      _eventCard(
+        event,
+        onSelect: onSelectEvent,
+        highlighted: highlightEventId != null && highlightEventId == event.id,
+      ),
   ]);
 }
 
-Component _eventCard(SpaceEvent event) {
+Component _eventCard(
+  SpaceEvent event, {
+  ValueChanged<SpaceEvent>? onSelect,
+  bool highlighted = false,
+}) {
   final month = _shortMonths[event.startTime.month - 1].toUpperCase();
   final day = '${event.startTime.day}';
   final timeRange = '${_formatClock(event.startTime)} - ${_formatClock(event.endTime)}';
+  final cls = highlighted ? 'space-detail__item-card is-highlighted' : 'space-detail__item-card';
 
-  return div(classes: 'space-detail__item-card', [
-    div(classes: 'space-detail__event-date', [
-      span(classes: 'space-detail__event-month', [.text(month)]),
-      span(classes: 'space-detail__event-day', [.text(day)]),
-    ]),
-    div(classes: 'space-detail__card-body', [
-      strong(classes: 'space-detail__card-title', [.text(event.title)]),
-      span(classes: 'space-detail__card-meta', [
-        .text(
-          event.location == null || event.location!.isEmpty ? timeRange : '$timeRange • ${event.location}',
-        ),
+  return button(
+    type: ButtonType.button,
+    classes: cls,
+    onClick: onSelect == null ? null : () => onSelect(event),
+    [
+      div(classes: 'space-detail__event-date', [
+        span(classes: 'space-detail__event-month', [.text(month)]),
+        span(classes: 'space-detail__event-day', [.text(day)]),
       ]),
-    ]),
-    span(classes: 'space-detail__card-chevron', [
-      edumaIcon(EdumaIcons.chevronRight, size: 14),
-    ]),
-  ]);
+      div(classes: 'space-detail__card-body', [
+        strong(classes: 'space-detail__card-title', [.text(event.title)]),
+        span(classes: 'space-detail__card-meta', [
+          .text(
+            event.location == null || event.location!.isEmpty ? timeRange : '$timeRange • ${event.location}',
+          ),
+        ]),
+      ]),
+      span(classes: 'space-detail__card-chevron', [
+        edumaIcon(EdumaIcons.chevronRight, size: 14),
+      ]),
+    ],
+  );
 }
 
 /// Modal roster matching `SpaceMembersBottomSheet` in `../eduma`.

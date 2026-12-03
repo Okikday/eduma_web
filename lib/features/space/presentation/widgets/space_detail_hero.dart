@@ -7,6 +7,39 @@ import '../../../../core/presentation/eduma_link.dart';
 import '../../../main/presentation/widgets/main_home_helpers.dart';
 import '../../data/space_detail_models.dart';
 
+class _ExpandableSpaceDesc extends StatefulComponent {
+  const _ExpandableSpaceDesc(this.text, {required this.classes});
+
+  final String text;
+  final String classes;
+
+  @override
+  State<_ExpandableSpaceDesc> createState() => _ExpandableSpaceDescState();
+}
+
+class _ExpandableSpaceDescState extends State<_ExpandableSpaceDesc> {
+  bool _expanded = false;
+
+  @override
+  Component build(BuildContext context) {
+    final full = component.text.trim();
+    if (full.length <= 140) {
+      return p(classes: component.classes, [.text(full)]);
+    }
+    final shown = _expanded ? full : '${full.substring(0, 140).trimRight()}…';
+    return p(classes: component.classes, [
+      .text(shown),
+      .text(' '),
+      button(
+        type: ButtonType.button,
+        classes: 'space-detail__desc-more',
+        onClick: () => setState(() => _expanded = !_expanded),
+        [.text(_expanded ? 'Show less' : 'Read more')],
+      ),
+    ]);
+  }
+}
+
 /// Left 50/50 split hero pane on desktop (`SpaceDesktopHero` in `../eduma`).
 Component spaceDetailDesktopHero({
   required SpaceDetailData space,
@@ -75,7 +108,7 @@ Component spaceDetailDesktopHero({
                   edumaIcon(EdumaIcons.verify, size: 22),
                 ]),
             ]),
-            if (space.description case final desc?) p(classes: 'space-detail__hero-desc', [.text(desc)]),
+            if (space.description case final desc?) _ExpandableSpaceDesc(desc, classes: 'space-detail__hero-desc'),
           ]),
           div(classes: 'space-detail__hero-facts', [
             if (space.isPersonal)
@@ -175,6 +208,7 @@ Component spaceDetailMobileHeader({
   required int archivedCount,
   required bool pinning,
   required VoidCallback onTogglePin,
+  required VoidCallback onOpenOptions,
   required VoidCallback onOpenEdit,
   required VoidCallback onOpenInvite,
   required VoidCallback onOpenMembers,
@@ -207,12 +241,11 @@ Component spaceDetailMobileHeader({
               disabled: pinning,
               onPressed: onTogglePin,
             ),
-            if (permissions.canEditSpaceDetails)
-              desktopHeroButton(
-                icon: EdumaIcons.moreHorizontal,
-                label: 'Space options',
-                onPressed: onOpenEdit,
-              ),
+            desktopHeroButton(
+              icon: EdumaIcons.moreHorizontal,
+              label: 'Space options',
+              onPressed: onOpenOptions,
+            ),
           ]),
         ]),
         div(classes: 'space-detail__mobile-hero-bottom', [
@@ -227,7 +260,7 @@ Component spaceDetailMobileHeader({
       ],
     ),
     div(classes: 'space-detail__meta-section', [
-      if (space.description case final desc?) p(classes: 'space-detail__meta-desc', [.text(desc)]),
+      if (space.description case final desc?) _ExpandableSpaceDesc(desc, classes: 'space-detail__meta-desc'),
       div(classes: 'space-detail__meta-bar', [
         if (space.isPersonal)
           div(classes: 'space-detail__meta-card space-detail__meta-card--grow space-detail__meta-card--personal', [

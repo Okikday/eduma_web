@@ -22,12 +22,14 @@ class SpacePageViewerPage extends StatefulComponent {
     required this.isDynamicCanvas,
     this.spaceId,
     this.pageId,
+    this.extraParams = const {},
     super.key,
   });
 
   final bool isDynamicCanvas;
   final String? spaceId;
   final String? pageId;
+  final Map<String, String> extraParams;
 
   @override
   State<SpacePageViewerPage> createState() => _SpacePageViewerPageState();
@@ -117,9 +119,9 @@ class _SpacePageViewerPageState extends State<SpacePageViewerPage> {
       final created = await SpaceDetailActions.createPage(
         spaceId,
         title: title,
-        pageType: .staticCanvas,
+        pageType: component.isDynamicCanvas ? .dynamicCanvas : .staticCanvas,
       );
-      if (_quickContent.trim().isNotEmpty) {
+      if (!component.isDynamicCanvas && _quickContent.trim().isNotEmpty) {
         await SpaceDetailApi.instance.savePageContent(
           spaceId,
           created.id,
@@ -137,7 +139,7 @@ class _SpacePageViewerPageState extends State<SpacePageViewerPage> {
       }
       if (!mounted) return;
       final destination = Uri(
-        path: '/spacePageStatic',
+        path: component.isDynamicCanvas ? '/spacePageCanvas' : '/spacePageStatic',
         queryParameters: {'id': created.id, 'spaceId': spaceId},
       ).toString();
       edumaNavigate(context, destination);
@@ -157,21 +159,28 @@ class _SpacePageViewerPageState extends State<SpacePageViewerPage> {
     if (_isQuickNoteMode) return _buildQuickNoteComposer(context);
 
     final route = component.isDynamicCanvas ? '/spacePageCanvas' : '/spacePageStatic';
+    final params = <String, String>{
+      'spaceId': component.spaceId!.trim(),
+      'id': component.pageId!.trim(),
+    };
+    for (final key in const ['focus', 'block', 'text', 'comment', 'version']) {
+      final value = component.extraParams[key]?.trim();
+      if (value != null && value.isNotEmpty) {
+        params[key] = value;
+      }
+    }
     return flutterEmbeddedPage(
       title: component.isDynamicCanvas ? 'Canvas' : 'Notes',
       route: Uri(
         path: route,
-        queryParameters: {
-          'spaceId': component.spaceId!.trim(),
-          'id': component.pageId!.trim(),
-        },
+        queryParameters: params,
       ).toString(),
     );
   }
 
   Component _buildQuickNoteComposer(BuildContext context) => adaptivePageScaffold(
-    title: 'Quick note',
-    subtitle: 'Create a note page inside any space',
+    title: component.isDynamicCanvas ? 'New canvas' : 'Quick note',
+    subtitle: component.isDynamicCanvas ? 'Create a canvas page inside any space' : 'Create a note page inside any space',
     maxWidth: 680,
     showEdges: false,
     fallbackHref: '/main',

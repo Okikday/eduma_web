@@ -1,7 +1,7 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
-import 'package:web/web.dart' as web;
 
+import '../../../../core/data/app_prefs_sync.dart';
 import '../../../../core/presentation/eduma_icons.dart';
 import '../../../main/presentation/widgets/web_dialog_helper.dart';
 import '../../data/space_detail_models.dart';
@@ -21,6 +21,7 @@ class SpaceOptionsDialog extends StatefulComponent {
     required this.onInvite,
     required this.onMembers,
     required this.onEdit,
+    this.onSettings,
     required this.onReport,
     required this.onLeaveOrDelete,
     required this.onCopyLink,
@@ -34,28 +35,10 @@ class SpaceOptionsDialog extends StatefulComponent {
   final VoidCallback onInvite;
   final VoidCallback onMembers;
   final VoidCallback onEdit;
+  final VoidCallback? onSettings;
   final VoidCallback onReport;
   final VoidCallback onLeaveOrDelete;
   final VoidCallback onCopyLink;
-
-  /// localStorage key mirroring `CommentNotificationMutePod.cacheKey`.
-  static const _muteKey = 'eduma.commentNotificationMuted.v1';
-
-  static Set<String> _readMuted() {
-    try {
-      final raw = web.window.localStorage.getItem(_muteKey);
-      if (raw == null || raw.isEmpty) return {};
-      return raw.split('\n').where((item) => item.isNotEmpty).toSet();
-    } catch (_) {
-      return {};
-    }
-  }
-
-  static void _writeMuted(Set<String> targets) {
-    try {
-      web.window.localStorage.setItem(_muteKey, targets.join('\n'));
-    } catch (_) {}
-  }
 
   @override
   State<SpaceOptionsDialog> createState() => _SpaceOptionsDialogState();
@@ -66,12 +49,10 @@ class _SpaceOptionsDialogState extends State<SpaceOptionsDialog> {
 
   bool _muted = false;
 
-  String get _muteTarget => 'space:${component.space.id}';
-
   @override
   void initState() {
     super.initState();
-    _muted = SpaceOptionsDialog._readMuted().contains(_muteTarget);
+    _muted = AppPrefsSync.instance.isSpaceCommentMuted(component.space.id);
     WebDialogHelper.syncOpen(_dialogId, component.open);
   }
 
@@ -79,7 +60,7 @@ class _SpaceOptionsDialogState extends State<SpaceOptionsDialog> {
   void didUpdateComponent(covariant SpaceOptionsDialog oldComponent) {
     super.didUpdateComponent(oldComponent);
     if (component.open && !oldComponent.open) {
-      _muted = SpaceOptionsDialog._readMuted().contains(_muteTarget);
+      _muted = AppPrefsSync.instance.isSpaceCommentMuted(component.space.id);
     }
     WebDialogHelper.syncOpen(_dialogId, component.open);
   }
@@ -96,9 +77,7 @@ class _SpaceOptionsDialogState extends State<SpaceOptionsDialog> {
   }
 
   void _toggleMute(bool muted) {
-    final targets = SpaceOptionsDialog._readMuted();
-    muted ? targets.add(_muteTarget) : targets.remove(_muteTarget);
-    SpaceOptionsDialog._writeMuted(targets);
+    AppPrefsSync.instance.setSpaceCommentMuted(component.space.id, muted);
     setState(() => _muted = muted);
   }
 
@@ -179,14 +158,22 @@ class _SpaceOptionsDialogState extends State<SpaceOptionsDialog> {
               ),
             ]),
           ]),
-          if (perms.canEditSpaceDetails)
+          if (perms.canEditSpaceDetails || (perms.isManager && component.onSettings != null))
             _section('Management', [
-              _tile(
-                EdumaIcons.edit02,
-                'Edit details',
-                'Title, cover, description and type',
-                () => _then(component.onEdit),
-              ),
+              if (perms.canEditSpaceDetails)
+                _tile(
+                  EdumaIcons.edit02,
+                  'Edit details',
+                  'Title, cover photo and description',
+                  () => _then(component.onEdit),
+                ),
+              if (perms.isManager && component.onSettings != null)
+                _tile(
+                  EdumaIcons.settings02,
+                  'Space permissions',
+                  'Control who can edit, post and invite',
+                  () => _then(component.onSettings!),
+                ),
             ]),
           if (perms.isOwner || !isPersonal)
             _section('Danger zone', danger: true, [

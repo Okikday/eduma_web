@@ -9,26 +9,42 @@ import '../../../../core/data/eduma_memory_cache.dart';
 import '../../../../core/presentation/desktop_scaffolds.dart';
 import '../../../../core/presentation/eduma_confirm_dialog.dart';
 import '../../../../core/presentation/eduma_link.dart';
+import '../../../../core/presentation/eduma_report_dialog.dart';
+import '../../../../core/presentation/eduma_sheet_dialog.dart';
+import '../../../../core/presentation/eduma_toast.dart';
 import '../../../../core/presentation/eduma_icons.dart';
+import '../../../../core/presentation/share_out_actions.dart';
 import '../../../auth/data/auth_api.dart';
+import '../../../calendar/logic/calendar_actions.dart';
 import '../../../calendar/presentation/widgets/calendar_create_dialog.dart';
+import '../../../calendar/presentation/widgets/calendar_modals.dart';
 import '../../../main/data/main_api.dart';
 import '../../../main/data/main_preferences.dart';
 import '../../../main/data/main_space.dart';
+import '../../../main/logic/main_actions.dart';
 import '../../../main/presentation/widgets/main_home_notices.dart';
-import '../../../main/presentation/widgets/main_home_space_context_menu.dart';
+import '../../data/space_detail_api.dart';
 import '../../data/space_detail_models.dart';
 import '../../logic/space_detail_actions.dart';
 import '../widgets/space_detail_dialogs.dart';
 import '../widgets/space_detail_hero.dart';
 import '../widgets/space_detail_pages_tab.dart';
 import '../widgets/space_detail_tabs_content.dart';
+import '../widgets/space_members_sheet.dart';
 import '../widgets/space_options_dialog.dart';
+import '../widgets/space_settings_dialog.dart';
 
 class SpaceDetailPage extends StatefulComponent {
-  const SpaceDetailPage({required this.spaceId, super.key});
+  const SpaceDetailPage({
+    required this.spaceId,
+    this.initialTab = '',
+    this.highlightEventId = '',
+    super.key,
+  });
 
   final String spaceId;
+  final String initialTab;
+  final String highlightEventId;
 
   @override
   State<SpaceDetailPage> createState() => _SpaceDetailPageState();
@@ -44,11 +60,33 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
 
   int _tabIndex = 0; // 0: Pages, 1: Assets, 2: Events
   SpacePageFilter _pageFilter = .all;
+  SpacePageSort _pageSort = .recent;
+  SpaceAssetTypeFilter _assetFilter = .all;
   bool _filterMenuOpen = false;
   bool _mobileSearchOpen = false;
   bool _selectingPages = false;
   Set<String> _selectedPageIds = const {};
+  Set<String> _pinnedPageIds = const {};
   SpacePage? _optionsPage;
+  SpacePage? _confirmDeletePage;
+  bool _confirmBulkDeleteOpen = false;
+  SpacePage? _renamingPage;
+  String _renameDraft = '';
+  SpacePage? _copyingPage;
+  List<MainSpace> _copySpaces = const [];
+  bool _loadingCopySpaces = false;
+  SpacePage? _reportingPage;
+  SpaceAsset? _optionsAsset;
+  SpaceAsset? _renamingAsset;
+  String _renameAssetDraft = '';
+  SpaceAsset? _confirmDeleteAsset;
+  bool _uploadingAsset = false;
+
+  CalendarEvent? _selectedEvent;
+  CalendarEvent? _editingEvent;
+  CalendarEvent? _confirmDeleteEvent;
+  bool _deletingEvent = false;
+
   String _query = '';
 
   bool _loading = true;
@@ -61,6 +99,7 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
   Set<String> _mutatingMemberIds = const {};
 
   bool _editDialogOpen = false;
+  bool _settingsDialogOpen = false;
   bool _createPageDialogOpen = false;
   bool _createEventDialogOpen = false;
   bool _inviteDialogOpen = false;
@@ -78,11 +117,21 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
   @override
   void initState() {
     super.initState();
+    _applyInitialTab();
     final hasCached = _hydrateFromCache(component.spaceId.trim());
     unawaited(_loadViewPreferences());
     Future<void>.microtask(
       () => _load(keepCachedContent: hasCached),
     );
+  }
+
+  void _applyInitialTab() {
+    final t = component.initialTab.trim().toLowerCase();
+    if (t == 'assets' || t == 'files' || t == '1') {
+      _tabIndex = 1;
+    } else if (t == 'events' || t == 'calendar' || t == '2' || component.highlightEventId.trim().isNotEmpty) {
+      _tabIndex = 2;
+    }
   }
 
   @override
@@ -216,7 +265,12 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
         });
         return;
       }
-      final bundle = await SpaceDetailActions.loadSpace(session, id);
+      final results = await Future.wait([
+        SpaceDetailActions.loadSpace(session, id),
+        SpaceDetailApi.instance.getPinnedPageIds(id),
+      ]);
+      final bundle = results[0] as SpaceDetailBundle;
+      final pinnedIds = results[1] as List<String>;
       if (!mounted) return;
       EdumaMemoryCache.instance.ensureUser(bundle.session.userId);
       EdumaMemoryCache.instance.spaces[id] = bundle;
@@ -227,6 +281,7 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
         _assets = bundle.assets;
         _events = bundle.events;
         _members = bundle.members;
+        _pinnedPageIds = pinnedIds.toSet();
         _loading = false;
       });
     } on AuthApiException catch (error) {
@@ -310,6 +365,167 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
       if (mounted) {
         setState(() => _mutatingPageIds = {..._mutatingPageIds}..remove(page.id));
       }
+    }
+  }
+
+  Future<void> _togglePinPage(SpacePage page) async {
+    final space = _space;
+    if (space == null || _mutatingPageIds.contains(page.id)) return;
+    final next = {..._pinnedPageIds};
+    final pinning = next.add(page.id);
+    if (!pinning) next.remove(page.id);
+    setState(() => _mutatingPageIds = {..._mutatingPageIds, page.id});
+    try {
+      final serverIds = await SpaceDetailApi.instance.putPinnedPageIds(space.id, next.toList());
+      if (!mounted) return;
+      setState(() => _pinnedPageIds = serverIds.toSet());
+      EdumaToast.show(pinning ? 'Pinned “${page.title}”.' : 'Unpinned “${page.title}”.');
+    } catch (_) {
+      EdumaToast.error('Could not update pinned pages.');
+    } finally {
+      if (mounted) {
+        setState(() => _mutatingPageIds = {..._mutatingPageIds}..remove(page.id));
+      }
+    }
+  }
+
+  Future<void> _submitRenamePage() async {
+    final page = _renamingPage;
+    final clean = _renameDraft.trim();
+    if (page == null || clean.isEmpty) return;
+    setState(() => _mutatingPageIds = {..._mutatingPageIds, page.id});
+    try {
+      final updated = await SpaceDetailActions.updatePage(page.spaceId, page.id, title: clean);
+      if (!mounted) return;
+      setState(() {
+        _pages = [for (final item in _pages) item.id == page.id ? updated : item];
+        _renamingPage = null;
+      });
+      EdumaToast.success('Renamed page.');
+    } catch (_) {
+      EdumaToast.error('Could not rename page.');
+    } finally {
+      if (mounted) {
+        setState(() => _mutatingPageIds = {..._mutatingPageIds}..remove(page.id));
+      }
+    }
+  }
+
+  Future<void> _openCopyToSpace(SpacePage page) async {
+    setState(() {
+      _copyingPage = page;
+      _loadingCopySpaces = _copySpaces.isEmpty;
+    });
+    if (_copySpaces.isEmpty) {
+      try {
+        final list = await MainActions.loadSpaces(page: 1, currentUserId: _session?.userId ?? '');
+        if (!mounted) return;
+        setState(() {
+          _copySpaces = list.spaces.where((sp) => sp.id != page.spaceId).toList();
+          _loadingCopySpaces = false;
+        });
+      } catch (_) {
+        if (mounted) setState(() => _loadingCopySpaces = false);
+      }
+    }
+  }
+
+  Future<void> _performCopyPage(MainSpace targetSpace) async {
+    final page = _copyingPage;
+    if (page == null) return;
+    setState(() => _copyingPage = null);
+    try {
+      await SpaceDetailApi.instance.copyPage(page.spaceId, page.id, targetSpace.id);
+      EdumaToast.success('Copied “${page.title}” to ${targetSpace.title}.');
+    } catch (_) {
+      EdumaToast.error('Could not copy page.');
+    }
+  }
+
+  void _triggerUploadAsset() {
+    final el = web.document.getElementById('space-asset-upload-input');
+    if (el != null && el.isA<web.HTMLInputElement>()) {
+      (el as web.HTMLInputElement).click();
+    }
+  }
+
+  void _onAssetFilePicked(web.Event event) {
+    final space = _space;
+    final target = event.target;
+    if (space == null || target == null || !target.isA<web.HTMLInputElement>()) return;
+    final inputEl = target as web.HTMLInputElement;
+    final file = inputEl.files?.item(0);
+    if (file == null) return;
+    setState(() => _uploadingAsset = true);
+    file.arrayBuffer().toDart.then((buffer) async {
+      try {
+        final created = await SpaceDetailApi.instance.uploadAsset(
+          space.id,
+          bytes: buffer.toDart.asUint8List(),
+          filename: file.name,
+          contentType: file.type.isNotEmpty ? file.type : null,
+        );
+        if (!mounted) return;
+        if (created != null) {
+          setState(() => _assets = [created, ..._assets]);
+          EdumaToast.success('Uploaded ${created.displayName}.');
+        }
+      } catch (_) {
+        EdumaToast.error('Could not upload file.');
+      } finally {
+        inputEl.value = '';
+        if (mounted) setState(() => _uploadingAsset = false);
+      }
+    });
+  }
+
+  Future<void> _submitRenameAsset() async {
+    final asset = _renamingAsset;
+    final clean = _renameAssetDraft.trim();
+    if (asset == null || clean.isEmpty) return;
+    setState(() => _renamingAsset = null);
+    try {
+      final updated = await SpaceDetailApi.instance.renameAsset(asset.spaceId, asset.id, clean);
+      if (!mounted) return;
+      if (updated != null) {
+        setState(() => _assets = [for (final item in _assets) item.id == asset.id ? updated : item]);
+      } else {
+        unawaited(_load(keepCachedContent: true));
+      }
+      EdumaToast.success('Renamed file.');
+    } catch (_) {
+      EdumaToast.error('Could not rename file.');
+    }
+  }
+
+  Future<void> _deleteConfirmedAsset(SpaceAsset asset) async {
+    setState(() => _confirmDeleteAsset = null);
+    try {
+      await SpaceDetailApi.instance.deleteAsset(asset.spaceId, asset.id);
+      if (!mounted) return;
+      setState(() => _assets = _assets.where((item) => item.id != asset.id).toList());
+      EdumaToast.show('Removed ${asset.displayName}.');
+    } catch (_) {
+      EdumaToast.error('Could not delete file.');
+    }
+  }
+
+  Future<void> _deleteConfirmedEvent(CalendarEvent event) async {
+    if (_deletingEvent) return;
+    setState(() => _deletingEvent = true);
+    try {
+      await CalendarActions.deleteEvent(event.id);
+      if (!mounted) return;
+      setState(() {
+        _confirmDeleteEvent = null;
+        _selectedEvent = null;
+        _events = _events.where((e) => e.id != event.id).toList();
+      });
+      EdumaToast.success('Removed “${event.title}”.');
+    } catch (_) {
+      EdumaToast.error('Could not delete session.');
+    } finally {
+      if (mounted) setState(() => _deletingEvent = false);
     }
   }
 
@@ -543,6 +759,15 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
       filter: _pageFilter == .archived ? .all : _pageFilter,
       query: _query,
     );
+    if (_pageSort == .title) {
+      filteredPages.sort((first, second) => first.title.toLowerCase().compareTo(second.title.toLowerCase()));
+    } else {
+      filteredPages.sort(
+        (first, second) => (second.updatedAt ?? second.createdAt ?? DateTime(2000)).compareTo(
+          first.updatedAt ?? first.createdAt ?? DateTime(2000),
+        ),
+      );
+    }
 
     final hero = spaceDetailDesktopHero(
       space: space,
@@ -570,10 +795,18 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
         archivedCount: archivedPages.length,
         pinning: _pinning,
         onTogglePin: () => unawaited(_togglePin()),
+        onOpenOptions: () => setState(() => _optionsOpen = true),
         onOpenEdit: () => setState(() => _editDialogOpen = true),
         onOpenInvite: () => setState(() => _inviteDialogOpen = true),
         onOpenMembers: () => setState(() => _membersModalOpen = true),
         onOpenArchived: () => setState(() => _archivedModalOpen = true),
+      ),
+      input<String>(
+        id: 'space-asset-upload-input',
+        type: InputType.file,
+        classes: 'auth-hidden-input',
+        value: '',
+        events: {'change': _onAssetFilePicked},
       ),
       div(classes: 'space-detail__pane-inner', [
         spaceDetailTabToolbar(
@@ -592,6 +825,8 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
           canAddEvents: permissions.canAddEvents,
           gridView: _tabIndex == 0 ? _pageGridView : _assetGridView,
           onToggleView: _tabIndex == 0 ? _togglePageView : _toggleAssetView,
+          pageSort: _pageSort,
+          onSelectPageSort: (nextSort) => setState(() => _pageSort = nextSort),
           onSelectTab: (idx) => setState(() {
             _tabIndex = idx;
             _filterMenuOpen = false;
@@ -618,20 +853,30 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
               _selectedPageIds = allSelected ? const {} : {for (final page in filteredPages) page.id};
             });
           },
+          onShareSelected: () {
+            final selected = filteredPages.where((page) => _selectedPageIds.contains(page.id)).toList();
+            if (selected.isEmpty) return;
+            final links = [
+              for (final page in selected) '${page.title}: ${Uri.base.resolve(spacePageRoutePath(page))}',
+            ].join('\n');
+            ShareOutActions.shareText(text: links, title: space.title);
+          },
           onArchiveSelected: () => unawaited(
             _bulkArchiveSelected([
               for (final page in filteredPages)
                 if (_selectedPageIds.contains(page.id)) page,
             ]),
           ),
-          onDeleteSelected: () => unawaited(
-            _bulkDeleteSelected([
-              for (final page in filteredPages)
-                if (_selectedPageIds.contains(page.id)) page,
-            ]),
-          ),
+          onDeleteSelected: () {
+            if (_selectedPageIds.isNotEmpty) setState(() => _confirmBulkDeleteOpen = true);
+          },
+          onUploadAsset: _triggerUploadAsset,
+          uploadingAsset: _uploadingAsset,
           onOpenCreatePage: () => setState(() => _createPageDialogOpen = true),
-          onOpenCreateEvent: () => setState(() => _createEventDialogOpen = true),
+          onOpenCreateEvent: () => setState(() {
+            _editingEvent = null;
+            _createEventDialogOpen = true;
+          }),
         ),
         if (_notice case final message?)
           div(classes: 'space-detail__pane-notice', [
@@ -648,6 +893,7 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
               canCreatePage: permissions.canAddPages,
               selecting: _selectingPages,
               selectedPageIds: _selectedPageIds,
+              pinnedPageIds: _pinnedPageIds,
               mutatingPageIds: _mutatingPageIds,
               onSelectFilter: (next) => setState(() => _pageFilter = next),
               onOpenCreatePage: () => setState(() => _createPageDialogOpen = true),
@@ -665,13 +911,37 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
               assets: _assets,
               query: _query,
               gridView: _assetGridView,
+              assetFilter: _assetFilter,
+              onSelectAssetFilter: (next) => setState(() => _assetFilter = next),
+              onOpenAssetOptions: (asset) => setState(() => _optionsAsset = asset),
+              canUpload: permissions.canAddPages,
+              onUploadAsset: _triggerUploadAsset,
+              uploading: _uploadingAsset,
             )
           else
             spaceDetailEventsTab(
               events: _events,
               query: _query,
               canAddEvents: permissions.canAddEvents,
-              onOpenCreateEvent: () => setState(() => _createEventDialogOpen = true),
+              highlightEventId: component.highlightEventId.trim().isEmpty ? null : component.highlightEventId.trim(),
+              onOpenCreateEvent: () => setState(() {
+                _editingEvent = null;
+                _createEventDialogOpen = true;
+              }),
+              onSelectEvent: (ev) => setState(
+                () => _selectedEvent = CalendarEvent(
+                  id: ev.id,
+                  ownerId: space.ownerId,
+                  subject: space.title,
+                  title: ev.title,
+                  description: ev.description,
+                  startTime: ev.startTime,
+                  endTime: ev.endTime,
+                  createdAt: ev.startTime,
+                  updatedAt: ev.startTime,
+                  spaceId: space.id,
+                ),
+              ),
             ),
         ]),
       ]),
@@ -709,16 +979,38 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
         onInvite: () => setState(() => _inviteDialogOpen = true),
         onMembers: () => setState(() => _membersModalOpen = true),
         onEdit: () => setState(() => _editDialogOpen = true),
+        onSettings: () => setState(() => _settingsDialogOpen = true),
         onReport: () => setState(() => _reportOpen = true),
         onLeaveOrDelete: () => setState(() => _removeOpen = true),
         onCopyLink: () => unawaited(_copySpaceLink(space)),
       ),
       if (_reportOpen)
-        SpaceReportDialog(
-          spaceId: space.id,
-          spaceTitle: space.title,
+        EdumaReportDialog(
+          target: EdumaReportTarget(
+            type: EdumaReportTargetType.space,
+            id: space.id,
+            spaceId: space.id,
+            title: space.title,
+          ),
           onClose: () => setState(() => _reportOpen = false),
         ),
+      if (_reportingPage case final rp?)
+        EdumaReportDialog(
+          target: EdumaReportTarget(
+            type: EdumaReportTargetType.page,
+            id: rp.id,
+            spaceId: rp.spaceId,
+            pageId: rp.id,
+            title: rp.title,
+          ),
+          onClose: () => setState(() => _reportingPage = null),
+        ),
+      SpaceSettingsDialog(
+        open: _settingsDialogOpen,
+        space: space,
+        onClose: () => setState(() => _settingsDialogOpen = false),
+        onUpdated: (settings) => setState(() => _space = space.copyWith(settings: settings)),
+      ),
       EdumaConfirmDialog(
         id: 'space-remove-dialog',
         open: _removeOpen,
@@ -770,21 +1062,51 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
       CalendarCreateDialog(
         open: _createEventDialogOpen,
         initialDate: DateTime.now(),
-        onClose: () => setState(() => _createEventDialogOpen = false),
+        initialSpaceId: space.id,
+        editingEvent: _editingEvent,
+        onClose: () => setState(() {
+          _createEventDialogOpen = false;
+          _editingEvent = null;
+        }),
         onCreated: (_) => unawaited(_load(keepCachedContent: true)),
       ),
-      spaceMembersModal(
+      calendarEventDetailModal(
+        event: _selectedEvent,
+        deleting: _deletingEvent,
+        canManage: permissions.canAddEvents,
+        onClose: () => setState(() => _selectedEvent = null),
+        onEdit: (ev) => setState(() {
+          _selectedEvent = null;
+          _editingEvent = ev;
+          _createEventDialogOpen = true;
+        }),
+        onDelete: (ev) => setState(() => _confirmDeleteEvent = ev),
+      ),
+      EdumaConfirmDialog(
+        id: 'space-delete-event-confirm',
+        open: _confirmDeleteEvent != null,
+        title: 'Delete session?',
+        message: _confirmDeleteEvent == null ? '' : 'Remove “${_confirmDeleteEvent!.title}” from this space?',
+        confirmLabel: 'Delete',
+        destructive: true,
+        onClose: () => setState(() => _confirmDeleteEvent = null),
+        onConfirm: () {
+          final target = _confirmDeleteEvent;
+          return target == null ? Future<void>.value() : _deleteConfirmedEvent(target);
+        },
+      ),
+      SpaceMembersSheet(
         open: _membersModalOpen,
+        space: space,
         members: _members,
         currentUserId: session.userId,
-        canManageMembers: permissions.canManageMembers,
-        isOwner: permissions.isOwner,
-        canInvite: permissions.canInvite,
+        permissions: permissions,
         mutatingMemberIds: _mutatingMemberIds,
         onClose: () => setState(() => _membersModalOpen = false),
-        onOpenInvite: () => setState(() => _inviteDialogOpen = true),
+        onOpenInviteLink: () => setState(() => _inviteDialogOpen = true),
         onToggleAdmin: (member, promote) => unawaited(_toggleAdmin(member, promote)),
         onRemoveMember: (member) => unawaited(_removeMember(member)),
+        onMembersChanged: () => unawaited(_load(keepCachedContent: true)),
       ),
       spaceArchivedPagesModal(
         open: _archivedModalOpen,
@@ -793,17 +1115,230 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
         mutatingPageIds: _mutatingPageIds,
         onClose: () => setState(() => _archivedModalOpen = false),
         onRestorePage: (page) => unawaited(_toggleArchivePage(page)),
-        onDeletePage: (page) => unawaited(_deletePage(page)),
+        onDeletePage: (page) => setState(() => _confirmDeletePage = page),
       ),
       spacePageOptionsModal(
         page: _optionsPage,
         canManagePages: permissions.isManager,
         busy: _optionsPage != null && _mutatingPageIds.contains(_optionsPage!.id),
+        isPinned: _optionsPage != null && _pinnedPageIds.contains(_optionsPage!.id),
         onClose: () => setState(() => _optionsPage = null),
         onCopyPageLink: (page) => unawaited(_copyPageLink(page)),
         onSelectPage: _selectPageFromOptions,
+        onTogglePinPage: (page) => unawaited(_togglePinPage(page)),
+        onRenamePage: (page) => setState(() {
+          _renamingPage = page;
+          _renameDraft = page.title;
+        }),
+        onCopyToSpace: (page) => unawaited(_openCopyToSpace(page)),
+        onReportPage: (page) => setState(() => _reportingPage = page),
         onToggleArchive: (page) => unawaited(_toggleArchivePage(page)),
-        onDeletePage: (page) => unawaited(_deletePage(page)),
+        onDeletePage: (page) => setState(() => _confirmDeletePage = page),
+      ),
+      EdumaConfirmDialog(
+        id: 'space-delete-page-confirm',
+        open: _confirmDeletePage != null,
+        title: 'Delete page?',
+        message: _confirmDeletePage == null
+            ? ''
+            : 'Delete “${_confirmDeletePage!.title}”? This cannot be undone.',
+        confirmLabel: 'Delete',
+        destructive: true,
+        onClose: () => setState(() => _confirmDeletePage = null),
+        onConfirm: () {
+          final target = _confirmDeletePage;
+          setState(() => _confirmDeletePage = null);
+          return target == null ? Future<void>.value() : _deletePage(target);
+        },
+      ),
+      EdumaConfirmDialog(
+        id: 'space-bulk-delete-pages-confirm',
+        open: _confirmBulkDeleteOpen,
+        title: 'Delete selected pages?',
+        message: 'Permanently delete ${_selectedPageIds.length} selected pages?',
+        confirmLabel: 'Delete',
+        destructive: true,
+        onClose: () => setState(() => _confirmBulkDeleteOpen = false),
+        onConfirm: () {
+          setState(() => _confirmBulkDeleteOpen = false);
+          return _bulkDeleteSelected([
+            for (final page in filteredPages)
+              if (_selectedPageIds.contains(page.id)) page,
+          ]);
+        },
+      ),
+      if (_renamingPage != null)
+        EdumaSheetDialog(
+          id: 'space-rename-page-dialog',
+          open: true,
+          title: 'Rename page',
+          onClose: () => setState(() => _renamingPage = null),
+          body: [
+            div(classes: 'eduma-modal__field', [
+              label(htmlFor: 'rename-page-input', [.text('Title')]),
+              input<String>(
+                id: 'rename-page-input',
+                classes: 'eduma-modal__input',
+                type: InputType.text,
+                value: _renameDraft,
+                onInput: (v) => setState(() => _renameDraft = v),
+              ),
+            ]),
+          ],
+          footer: [
+            button(
+              type: ButtonType.button,
+              classes: 'eduma-modal__btn',
+              onClick: () => setState(() => _renamingPage = null),
+              [.text('Cancel')],
+            ),
+            button(
+              type: ButtonType.button,
+              classes: 'eduma-modal__btn eduma-modal__btn--primary',
+              disabled: _renameDraft.trim().isEmpty,
+              onClick: () => unawaited(_submitRenamePage()),
+              [.text('Save')],
+            ),
+          ],
+        ),
+      if (_copyingPage case final cp?)
+        EdumaSheetDialog(
+          id: 'space-copy-page-dialog',
+          open: true,
+          title: 'Copy “${cp.title}” to…',
+          onClose: () => setState(() => _copyingPage = null),
+          body: [
+            if (_loadingCopySpaces)
+              p(classes: 'eduma-modal__hint', [.text('Loading your spaces…')])
+            else if (_copySpaces.isEmpty)
+              p(classes: 'eduma-modal__hint', [.text('No other spaces found.')])
+            else
+              div(classes: 'eduma-sheet__section', [
+                for (final target in _copySpaces)
+                  button(
+                    type: ButtonType.button,
+                    classes: 'eduma-sheet__tile',
+                    onClick: () => unawaited(_performCopyPage(target)),
+                    [
+                      span(classes: 'eduma-sheet__tile-icon', [edumaIcon(EdumaIcons.layer, size: 18)]),
+                      span(classes: 'eduma-sheet__text', [
+                        strong([.text(target.title)]),
+                        span([.text('${target.memberCount} members')]),
+                      ]),
+                      edumaIcon(EdumaIcons.chevronRight, size: 14),
+                    ],
+                  ),
+              ]),
+          ],
+        ),
+      if (_optionsAsset case final asset?)
+        EdumaSheetDialog(
+          id: 'space-asset-options-dialog',
+          open: true,
+          title: asset.displayName,
+          subtitle: asset.fileName,
+          onClose: () => setState(() => _optionsAsset = null),
+          body: [
+            div(classes: 'space-detail__options-list', [
+              edumaLink(
+                to: Uri(
+                  path: '/filePreview',
+                  queryParameters: {'spaceId': asset.spaceId, 'assetId': asset.id},
+                ).toString(),
+                classes: 'space-detail__option-row',
+                children: [
+                  edumaIcon(EdumaIcons.eye, size: 18),
+                  span([.text('Preview file')]),
+                ],
+              ),
+              button(
+                type: ButtonType.button,
+                classes: 'space-detail__option-row',
+                onClick: () {
+                  setState(() => _optionsAsset = null);
+                  ShareOutActions.shareLink(url: asset.url, title: asset.displayName);
+                },
+                [
+                  edumaIcon(EdumaIcons.copyLink, size: 18),
+                  span([.text('Copy file link')]),
+                ],
+              ),
+              if (permissions.isManager) ...[
+                button(
+                  type: ButtonType.button,
+                  classes: 'space-detail__option-row',
+                  onClick: () => setState(() {
+                    _optionsAsset = null;
+                    _renamingAsset = asset;
+                    _renameAssetDraft = asset.displayName;
+                  }),
+                  [
+                    edumaIcon(EdumaIcons.edit, size: 18),
+                    span([.text('Rename file')]),
+                  ],
+                ),
+                button(
+                  type: ButtonType.button,
+                  classes: 'space-detail__option-row space-detail__option-row--danger',
+                  onClick: () => setState(() {
+                    _optionsAsset = null;
+                    _confirmDeleteAsset = asset;
+                  }),
+                  [
+                    edumaIcon(EdumaIcons.delete, size: 18),
+                    span([.text('Delete file')]),
+                  ],
+                ),
+              ],
+            ]),
+          ],
+        ),
+      if (_renamingAsset != null)
+        EdumaSheetDialog(
+          id: 'space-rename-asset-dialog',
+          open: true,
+          title: 'Rename file',
+          onClose: () => setState(() => _renamingAsset = null),
+          body: [
+            div(classes: 'eduma-modal__field', [
+              label(htmlFor: 'rename-asset-input', [.text('Display name')]),
+              input<String>(
+                id: 'rename-asset-input',
+                classes: 'eduma-modal__input',
+                type: InputType.text,
+                value: _renameAssetDraft,
+                onInput: (v) => setState(() => _renameAssetDraft = v),
+              ),
+            ]),
+          ],
+          footer: [
+            button(
+              type: ButtonType.button,
+              classes: 'eduma-modal__btn',
+              onClick: () => setState(() => _renamingAsset = null),
+              [.text('Cancel')],
+            ),
+            button(
+              type: ButtonType.button,
+              classes: 'eduma-modal__btn eduma-modal__btn--primary',
+              disabled: _renameAssetDraft.trim().isEmpty,
+              onClick: () => unawaited(_submitRenameAsset()),
+              [.text('Save')],
+            ),
+          ],
+        ),
+      EdumaConfirmDialog(
+        id: 'space-delete-asset-confirm',
+        open: _confirmDeleteAsset != null,
+        title: 'Delete file?',
+        message: _confirmDeleteAsset == null ? '' : 'Remove “${_confirmDeleteAsset!.displayName}” from this space?',
+        confirmLabel: 'Delete',
+        destructive: true,
+        onClose: () => setState(() => _confirmDeleteAsset = null),
+        onConfirm: () {
+          final target = _confirmDeleteAsset;
+          return target == null ? Future<void>.value() : _deleteConfirmedAsset(target);
+        },
       ),
     ]);
   }

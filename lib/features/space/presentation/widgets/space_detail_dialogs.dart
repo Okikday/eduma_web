@@ -10,6 +10,7 @@ import '../../../main/data/main_space.dart';
 import '../../../main/logic/space_invite_link.dart';
 import '../../../main/presentation/widgets/main_home_icons.dart';
 import '../../../main/presentation/widgets/web_dialog_helper.dart';
+import '../../data/space_detail_api.dart';
 import '../../data/space_detail_models.dart';
 import '../../logic/space_detail_actions.dart';
 
@@ -96,6 +97,62 @@ class _SpaceEditDialogState extends State<SpaceEditDialog> {
     }
   }
 
+  void _handleCoverSelected(web.Event event) {
+    final target = event.target;
+    if (target == null || !target.isA<web.HTMLInputElement>()) return;
+    final inputEl = target as web.HTMLInputElement;
+    final file = inputEl.files?.item(0);
+    if (file == null) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    file.arrayBuffer().toDart.then((buffer) async {
+      try {
+        final bytes = buffer.toDart.asUint8List();
+        final url = await SpaceDetailApi.instance.uploadSpaceCover(
+          component.space.id,
+          bytes: bytes,
+          filename: file.name,
+          contentType: file.type.isNotEmpty ? file.type : null,
+        );
+        if (!mounted) return;
+        setState(() => _saving = false);
+        component.onUpdated(component.space.copyWith(coverUrl: url));
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _saving = false;
+            _error = 'Could not upload cover image.';
+          });
+        }
+      } finally {
+        inputEl.value = '';
+      }
+    });
+  }
+
+  Future<void> _removeCover() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await SpaceDetailApi.instance.deleteSpaceCover(component.space.id);
+      if (!mounted) return;
+      setState(() => _saving = false);
+      component.onUpdated(component.space.copyWith(clearCover: true));
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Could not remove cover image.';
+        });
+      }
+    }
+  }
+
   @override
   Component build(BuildContext context) => dialog(
     id: _dialogId,
@@ -152,6 +209,33 @@ class _SpaceEditDialogState extends State<SpaceEditDialog> {
                 onInput: (value) => setState(() => _description = value),
                 [.text(_description)],
               ),
+            ]),
+            div(classes: 'eduma-modal__field', [
+              label([.text('Cover image')]),
+              div(classes: 'space-edit-cover-row', [
+                if (component.space.coverUrl case final cover?) ...[
+                  img(src: cover, alt: 'Space cover', classes: 'space-edit-cover-thumb'),
+                  button(
+                    type: ButtonType.button,
+                    classes: 'eduma-modal__btn',
+                    disabled: _saving,
+                    onClick: () => unawaited(_removeCover()),
+                    [.text('Remove cover')],
+                  ),
+                ],
+                label(classes: 'eduma-modal__btn', [
+                  .text(_saving ? 'Uploading…' : 'Choose cover'),
+                  input<String>(
+                    type: InputType.file,
+                    classes: 'auth-hidden-input',
+                    value: '',
+                    attributes: {'accept': 'image/*'},
+                    events: {
+                      'change': (event) => _handleCoverSelected(event),
+                    },
+                  ),
+                ]),
+              ]),
             ]),
             if (_error case final message?)
               p(classes: 'eduma-modal__error', attributes: {'role': 'alert'}, [.text(message)]),
@@ -475,31 +559,37 @@ class _SpaceInviteDialogState extends State<SpaceInviteDialog> {
         ]),
         div(classes: 'eduma-modal__body', [
           if (code.isNotEmpty) ...[
-            div(classes: 'eduma-modal__field', [
-              label([.text('Invite code')]),
-              div(classes: 'space-detail__invite-box', [
-                span(classes: 'space-detail__invite-code', [.text(code)]),
-                button(
-                  classes: 'eduma-modal__btn',
-                  type: ButtonType.button,
-                  onClick: () => unawaited(_copy(code, 'Invite code copied')),
-                  [mainHomeIcon(.copy, size: 16), .text('Copy code')],
-                ),
+            if (SpaceInviteExpiryLogic.isExpired(component.space.inviteCodeExpiresAt)) ...[
+              p(classes: 'eduma-modal__error', [
+                .text('This invite link has expired. Generate a new link below before sharing.'),
               ]),
-            ]),
-            div(classes: 'eduma-modal__field', [
-              label([.text('Shareable link')]),
-              div(classes: 'space-detail__invite-box', [
-                span(classes: 'space-detail__invite-code', [.text(joinLink)]),
-                button(
-                  classes: 'eduma-modal__btn',
-                  type: ButtonType.button,
-                  onClick: () => unawaited(_copy(joinLink, 'Invite link copied')),
-                  [mainHomeIcon(.link, size: 16), .text('Copy link')],
-                ),
+            ] else ...[
+              div(classes: 'eduma-modal__field', [
+                label([.text('Invite code')]),
+                div(classes: 'space-detail__invite-box', [
+                  span(classes: 'space-detail__invite-code', [.text(code)]),
+                  button(
+                    classes: 'eduma-modal__btn',
+                    type: ButtonType.button,
+                    onClick: () => unawaited(_copy(code, 'Invite code copied')),
+                    [mainHomeIcon(.copy, size: 16), .text('Copy code')],
+                  ),
+                ]),
               ]),
-            ]),
-            if (expiry != null) p(classes: 'eduma-modal__hint', [.text(expiry)]),
+              div(classes: 'eduma-modal__field', [
+                label([.text('Shareable link')]),
+                div(classes: 'space-detail__invite-box', [
+                  span(classes: 'space-detail__invite-code', [.text(joinLink)]),
+                  button(
+                    classes: 'eduma-modal__btn',
+                    type: ButtonType.button,
+                    onClick: () => unawaited(_copy(joinLink, 'Invite link copied')),
+                    [mainHomeIcon(.link, size: 16), .text('Copy link')],
+                  ),
+                ]),
+              ]),
+              if (expiry != null) p(classes: 'eduma-modal__hint', [.text(expiry)]),
+            ],
           ] else
             p(classes: 'eduma-modal__hint', [
               .text('No active invite link yet.'),
