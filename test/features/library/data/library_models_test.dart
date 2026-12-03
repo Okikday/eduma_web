@@ -53,5 +53,44 @@ void main() {
       expect(tintsA.main, startsWith('var(--eduma-accent-'));
       expect(tintsA.end, isNot(equals(tintsA.main)));
     });
+
+    test('resolves non-pdf document URLs, progress, reviews, and submissions', () {
+      final epub = LibraryDocument.fromMap({
+        '_id': 'doc-2',
+        'title': 'Cell Biology',
+        'mimeType': 'application/epub+zip',
+      });
+      expect(epub.formatLabel, 'EPUB');
+      expect(epub.isPdf, isFalse);
+      expect(
+        epub.resolvedFileUrl('https://api.example.com'),
+        'https://api.example.com/library/documents/doc-2/file',
+      );
+
+      final page = LibraryCatalogLogic.parseDocumentsPage(
+        {
+          'categories': ['Anatomy', 'Biology'],
+          'documents': [],
+        },
+        limit: 24,
+      );
+      expect(page.categories, ['Anatomy', 'Biology']);
+
+      final review = LibraryReviewSummary.fromPayload({
+        'summary': {'average': 4.5, 'count': 12},
+        'myRating': 5,
+      });
+      expect(review.average, 4.5);
+      expect(review.count, 12);
+      expect(review.myRating, 5);
+
+      final submission = LibrarySubmission.fromMap({
+        '_id': 'sub-1',
+        'status': 'in_review',
+        'title': 'Neuroanatomy Notes',
+      });
+      expect(submission.isPending, isTrue);
+      expect(submission.isApproved, isFalse);
+    });
   });
 }

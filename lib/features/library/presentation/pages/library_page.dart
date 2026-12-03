@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import '../../../../core/data/app_prefs_sync.dart';
 import '../../../../core/data/eduma_memory_cache.dart';
 import '../../../../core/presentation/eduma_icons.dart';
+import '../../../../core/presentation/eduma_link.dart';
 import '../../../auth/logic/auth_actions.dart';
 import '../../../main/presentation/widgets/app_tab_shell.dart';
 import '../../../main/presentation/widgets/main_home_navigation.dart';
@@ -38,6 +40,7 @@ class _LibraryPageState extends State<LibraryPage> {
   List<LibraryDocument> _recents = const [];
   List<LibraryGroup> _groups = const [];
   List<LibraryCollection> _collections = const [];
+  List<LibraryCollection> _savedCollections = const [];
   List<String> _knownCategories = const [];
 
   String _query = '';
@@ -45,7 +48,14 @@ class _LibraryPageState extends State<LibraryPage> {
   String _selectedShelf = '';
   LibraryShowFilter _showFilter = .everything;
   LibrarySort _sort = .popular;
-  LibraryCardStyle _cardStyle = .tall;
+  LibraryCardStyle _cardStyle = _parseStyle(AppPrefsSync.instance.libraryCardStyle);
+
+  static LibraryCardStyle _parseStyle(String raw) {
+    for (final style in LibraryCardStyle.values) {
+      if (style.name == raw) return style;
+    }
+    return .tall;
+  }
 
   int _page = 1;
   bool _hasMore = false;
@@ -55,6 +65,7 @@ class _LibraryPageState extends State<LibraryPage> {
   String? _notice;
 
   bool _newGroupOpen = false;
+  bool _submissionsOpen = false;
   LibraryDocument? _readingDoc;
   Timer? _debounce;
   int _generation = 0;
@@ -166,11 +177,13 @@ class _LibraryPageState extends State<LibraryPage> {
     final results = await Future.wait([
       LibraryActions.loadGroups(),
       LibraryActions.loadCollections(),
+      LibraryActions.loadSavedCollections(),
     ]);
     if (!mounted) return;
     setState(() {
       _groups = results[0] as List<LibraryGroup>;
       _collections = results[1] as List<LibraryCollection>;
+      _savedCollections = results[2] as List<LibraryCollection>;
     });
     _syncLibraryCache();
   }
@@ -209,7 +222,9 @@ class _LibraryPageState extends State<LibraryPage> {
         _page = nextPage;
         _hasMore = result.hasMore;
         if (_selectedCategory.isEmpty && _selectedShelf.isEmpty && _query.trim().isEmpty) {
-          _knownCategories = LibraryCatalogLogic.categoriesFrom(merged);
+          _knownCategories = result.categories.isNotEmpty
+              ? result.categories
+              : LibraryCatalogLogic.categoriesFrom(merged);
         }
       });
       _syncLibraryCache();
@@ -249,15 +264,6 @@ class _LibraryPageState extends State<LibraryPage> {
       _showFilter = filter;
       _selectedCategory = '';
       _selectedShelf = '';
-    });
-    unawaited(_loadCatalog(resetPage: true));
-  }
-
-  void _selectCollection(LibraryCollection col) {
-    setState(() {
-      _showFilter = .everything;
-      _selectedCategory = '';
-      _selectedShelf = col.shelf ?? col.id;
     });
     unawaited(_loadCatalog(resetPage: true));
   }
@@ -318,12 +324,7 @@ class _LibraryPageState extends State<LibraryPage> {
       sidebarContent: [
         mainHomeRailSection(
           title: 'Recently opened',
-          onSeeAll: () => setState(() {
-            _query = '';
-            _selectedCategory = '';
-            _selectedShelf = '';
-            _showFilter = .everything;
-          }),
+          onSeeAll: () => edumaNavigate(context, '/libraryRecentsSeeAll'),
           items: [
             for (final doc in _recents.take(4))
               mainHomeRailItem(
@@ -363,6 +364,13 @@ class _LibraryPageState extends State<LibraryPage> {
         button(
           classes: 'eduma-circle-icon-btn',
           type: ButtonType.button,
+          attributes: {'aria-label': 'Submit book', 'title': 'Submit a book'},
+          onClick: () => setState(() => _submissionsOpen = true),
+          [edumaIcon(EdumaIcons.bookUpload, size: 19)],
+        ),
+        button(
+          classes: 'eduma-circle-icon-btn',
+          type: ButtonType.button,
           attributes: {'aria-label': 'New group', 'title': 'New group'},
           onClick: () => setState(() => _newGroupOpen = true),
           [edumaIcon(EdumaIcons.folderAdd, size: 19)],
@@ -382,25 +390,22 @@ class _LibraryPageState extends State<LibraryPage> {
             cardStyle: _cardStyle,
             searching: _query.trim().isNotEmpty,
             onOpenDoc: _recordOpen,
-            onSeeAll: () => setState(() {
-              _query = '';
-              _selectedCategory = '';
-              _selectedShelf = '';
-              _showFilter = .everything;
-            }),
+            onSeeAll: () => edumaNavigate(context, '/libraryRecentsSeeAll'),
           ),
         libraryShelvesSection(
           groups: _groups,
-          collections: _collections,
+          collections: _savedCollections.isNotEmpty ? _savedCollections : _collections,
           query: _query,
           onNewGroup: () => setState(() => _newGroupOpen = true),
-          onSelectGroup: (group) => setState(() {
-            _showFilter = .grouped;
-            _query = '';
-            _selectedCategory = '';
-            _notice = 'Showing books in “${group.name}”.';
-          }),
-          onSelectCollection: _selectCollection,
+          onSeeAllGroups: () => edumaNavigate(context, '/libraryGroupsSeeAll'),
+          onSelectGroup: (group) => edumaNavigate(
+            context,
+            '/libraryGroup?id=${Uri.encodeQueryComponent(group.id)}',
+          ),
+          onSelectCollection: (collection) => edumaNavigate(
+            context,
+            '/libraryCollection?id=${Uri.encodeQueryComponent(collection.id)}',
+          ),
         ),
         div(classes: 'eduma-search-box eduma-library__mobile-search', [
           edumaIcon(EdumaIcons.search, size: 18),
@@ -431,6 +436,13 @@ class _LibraryPageState extends State<LibraryPage> {
                   unawaited(_loadCatalog(resetPage: true));
                 },
                 [.text('Show all')],
+              )
+            else
+              button(
+                classes: 'main-home__see-all-btn',
+                type: ButtonType.button,
+                onClick: () => edumaNavigate(context, '/libraryBrowseSeeAll'),
+                [.text('See all'), edumaIcon(EdumaIcons.chevronRight, size: 11)],
               ),
           ]),
           libraryFilterRow(
@@ -447,7 +459,10 @@ class _LibraryPageState extends State<LibraryPage> {
               setState(() => _sort = sort);
               unawaited(_loadCatalog(resetPage: true));
             },
-            onSelectCardStyle: (style) => setState(() => _cardStyle = style),
+            onSelectCardStyle: (style) {
+              setState(() => _cardStyle = style);
+              unawaited(AppPrefsSync.instance.setString(AppPrefsSync.libraryCardStyleKey, style.name));
+            },
           ),
           if (visibleDocs.isEmpty && !_loading)
             appFeatureStateCard(
@@ -505,9 +520,18 @@ class _LibraryPageState extends State<LibraryPage> {
             _notice = 'Created group “${created.name}”.';
           }),
         ),
+        LibrarySubmissionsModal(
+          open: _submissionsOpen,
+          onClose: () => setState(() => _submissionsOpen = false),
+        ),
         libraryDocumentReaderModal(
           document: _readingDoc,
+          groups: _groups,
           onClose: () => setState(() => _readingDoc = null),
+          onGroupUpdated: (updated) => setState(() {
+            _groups = [for (final grp in _groups) grp.id == updated.id ? updated : grp];
+            _syncLibraryCache();
+          }),
         ),
       ],
     );

@@ -50,24 +50,28 @@ Component libraryShelvesSection({
   required List<LibraryCollection> collections,
   required String query,
   required VoidCallback onNewGroup,
+  required VoidCallback onSeeAllGroups,
   required ValueChanged<LibraryGroup> onSelectGroup,
   required ValueChanged<LibraryCollection> onSelectCollection,
 }) {
   final term = query.trim().toLowerCase();
   final shownGroups = term.isEmpty ? groups : groups.where((g) => g.name.toLowerCase().contains(term)).toList();
+  final shownCollections = term.isEmpty
+      ? collections
+      : collections.where((collection) => collection.title.toLowerCase().contains(term)).toList();
 
-  if (shownGroups.isEmpty && term.isNotEmpty) {
+  if (shownGroups.isEmpty && shownCollections.isEmpty && term.isNotEmpty) {
     return div([]);
   }
 
   return section(classes: 'eduma-library__shelves-band', [
     div(classes: 'eduma-library__section-head', [
-      h2([.text(term.isNotEmpty ? 'Matching groups' : 'Your groups')]),
+      h2([.text(term.isNotEmpty ? 'Matching groups & collections' : 'Your groups')]),
       if (term.isEmpty)
         button(
           classes: 'main-home__see-all-btn',
           type: ButtonType.button,
-          onClick: onNewGroup,
+          onClick: onSeeAllGroups,
           [.text('See all'), edumaIcon(EdumaIcons.chevronRight, size: 11)],
         ),
     ]),
@@ -83,6 +87,18 @@ Component libraryShelvesSection({
           previewIds: group.documentIds.take(3).toList(),
           coverUrl: null,
           onTap: () => onSelectGroup(group),
+        ),
+      for (final col in shownCollections)
+        _shelfCard(
+          title: col.title,
+          subtitle: col.documentCount > 0
+              ? '${col.documentCount} ${col.documentCount == 1 ? 'book' : 'books'}'
+              : 'Collection',
+          isCollection: true,
+          tint: col.tint,
+          previewIds: const [],
+          coverUrl: col.coverUrl,
+          onTap: () => onSelectCollection(col),
         ),
       if (term.isEmpty)
         button(

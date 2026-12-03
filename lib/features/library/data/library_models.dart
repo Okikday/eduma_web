@@ -69,6 +69,17 @@ class LibraryGroup {
   final LibraryGroupTint tint;
   final List<String> documentIds;
 
+  LibraryGroup copyWith({
+    String? name,
+    LibraryGroupTint? tint,
+    List<String>? documentIds,
+  }) => LibraryGroup(
+    id: id,
+    name: name ?? this.name,
+    tint: tint ?? this.tint,
+    documentIds: documentIds ?? this.documentIds,
+  );
+
   factory LibraryGroup.fromMap(Map<String, dynamic> map) {
     final rawIds = (map['documentIds'] as List?) ?? (map['documents'] as List?) ?? const [];
     final ids = <String>[];
@@ -95,22 +106,38 @@ class LibraryCollection {
   const LibraryCollection({
     required this.id,
     required this.title,
+    this.description = '',
     this.shelf,
     this.tint = .brand,
     this.documentCount = 0,
     this.coverUrl,
+    this.isSaved = false,
   });
 
   final String id;
   final String title;
+  final String description;
   final String? shelf;
   final LibraryGroupTint tint;
   final int documentCount;
   final String? coverUrl;
+  final bool isSaved;
+
+  LibraryCollection copyWith({bool? isSaved}) => LibraryCollection(
+    id: id,
+    title: title,
+    description: description,
+    shelf: shelf,
+    tint: tint,
+    documentCount: documentCount,
+    coverUrl: coverUrl,
+    isSaved: isSaved ?? this.isSaved,
+  );
 
   factory LibraryCollection.fromMap(Map<String, dynamic> map) => LibraryCollection(
     id: '${map['_id'] ?? map['id'] ?? ''}'.trim(),
     title: '${map['title'] ?? map['name'] ?? 'Collection'}'.trim(),
+    description: '${map['description'] ?? ''}'.trim(),
     shelf: '${map['shelf'] ?? ''}'.trim().isEmpty ? null : '${map['shelf']}'.trim(),
     tint: LibraryGroupTint.parse(map['tint']?.toString()),
     documentCount: int.tryParse('${map['documentCount'] ?? map['count'] ?? ''}') ??
@@ -118,6 +145,7 @@ class LibraryCollection {
     coverUrl: '${map['coverUrl'] ?? map['thumbnailUrl'] ?? ''}'.trim().isEmpty
         ? null
         : '${map['coverUrl'] ?? map['thumbnailUrl']}'.trim(),
+    isSaved: map['saved'] == true || map['isSaved'] == true,
   );
 }
 
@@ -166,8 +194,10 @@ class LibraryDocument {
     if (trimmed.isNotEmpty) {
       final parsed = Uri.tryParse(trimmed);
       if (parsed != null && parsed.hasAuthority) return trimmed;
+      if (trimmed.startsWith('/')) return '$apiBaseUrl$trimmed';
     }
-    return '$apiBaseUrl/library/documents/${Uri.encodeComponent(id)}/file.pdf';
+    final ext = formatLabel == 'PDF' ? '.pdf' : '';
+    return '$apiBaseUrl/library/documents/${Uri.encodeComponent(id)}/file$ext';
   }
 
   String resolvedThumbnailUrl(String apiBaseUrl) {
@@ -181,10 +211,17 @@ class LibraryDocument {
 
   String get formatLabel {
     final mime = mimeType.toLowerCase();
-    if (mime.contains('epub')) return 'EPUB';
-    if (url.toLowerCase().contains('.epub')) return 'EPUB';
+    final lowerUrl = url.toLowerCase();
+    if (mime.contains('epub') || lowerUrl.contains('.epub')) return 'EPUB';
+    if (mime.contains('word') || mime.contains('docx') || lowerUrl.contains('.docx')) return 'DOCX';
+    if (mime.contains('presentation') || mime.contains('pptx') || lowerUrl.contains('.pptx')) return 'PPTX';
+    if (mime.startsWith('image/')) return 'IMAGE';
     return 'PDF';
   }
+
+  bool get isPdf => formatLabel == 'PDF';
+
+  bool get isImage => mimeType.toLowerCase().startsWith('image/');
 
   String get formattedSize {
     final bytes = sizeBytes;
@@ -241,10 +278,174 @@ class LibraryDocumentsPageResult {
   const LibraryDocumentsPageResult({
     required this.documents,
     required this.hasMore,
+    this.categories = const [],
   });
 
   final List<LibraryDocument> documents;
   final bool hasMore;
+  final List<String> categories;
+}
+
+class LibraryProgress {
+  const LibraryProgress({
+    required this.documentId,
+    this.page = 1,
+    this.totalPages = 0,
+    this.percent = 0,
+    this.readingSeconds = 0,
+  });
+
+  final String documentId;
+  final int page;
+  final int totalPages;
+  final double percent;
+  final int readingSeconds;
+
+  factory LibraryProgress.fromMap(Map<String, dynamic> map, {String fallbackId = ''}) => LibraryProgress(
+    documentId: '${map['documentId'] ?? map['id'] ?? fallbackId}'.trim(),
+    page: int.tryParse('${map['page'] ?? ''}') ?? 1,
+    totalPages: int.tryParse('${map['totalPages'] ?? ''}') ?? 0,
+    percent: double.tryParse('${map['percent'] ?? ''}') ?? 0,
+    readingSeconds: int.tryParse('${map['readingSeconds'] ?? ''}') ?? 0,
+  );
+
+  static Map<String, LibraryProgress> mapFromPayload(Map<String, dynamic> payload) {
+    final list = extractResponseList(payload, const ['progress', 'items', 'data']);
+    final out = <String, LibraryProgress>{};
+    for (final raw in list) {
+      final entry = LibraryProgress.fromMap(raw);
+      if (entry.documentId.isNotEmpty) out[entry.documentId] = entry;
+    }
+    return out;
+  }
+}
+
+class LibraryReadingDay {
+  const LibraryReadingDay({
+    required this.date,
+    this.seconds = 0,
+    this.documentsCount = 0,
+  });
+
+  final String date;
+  final int seconds;
+  final int documentsCount;
+
+  static List<LibraryReadingDay> listFromPayload(Map<String, dynamic> payload) {
+    final list = extractResponseList(payload, const ['days', 'items', 'data']);
+    final out = <LibraryReadingDay>[];
+    for (final raw in list) {
+      final d = '${raw['date'] ?? raw['day'] ?? ''}'.trim();
+      if (d.length < 10) continue;
+      out.add(
+        LibraryReadingDay(
+          date: d.substring(0, 10),
+          seconds: int.tryParse('${raw['seconds'] ?? raw['readingSeconds'] ?? ''}') ?? 0,
+          documentsCount: int.tryParse('${raw['documents'] ?? raw['count'] ?? ''}') ?? 0,
+        ),
+      );
+    }
+    return out;
+  }
+}
+
+class LibraryReviewSummary {
+  const LibraryReviewSummary({
+    this.average = 0,
+    this.count = 0,
+    this.myRating,
+  });
+
+  final double average;
+  final int count;
+  final int? myRating;
+
+  factory LibraryReviewSummary.fromPayload(Map<String, dynamic> payload, {int? fallbackMyRating}) {
+    final root = payload['summary'] is Map
+        ? Map<String, dynamic>.from(payload['summary'] as Map)
+        : (payload['review'] is Map ? Map<String, dynamic>.from(payload['review'] as Map) : payload);
+    final rawMy = root['myRating'] ?? payload['myRating'] ?? (root['mine'] is Map ? (root['mine'] as Map)['rating'] : null);
+    return LibraryReviewSummary(
+      average: double.tryParse('${root['average'] ?? root['avgRating'] ?? ''}') ?? 0,
+      count: int.tryParse('${root['count'] ?? root['total'] ?? ''}') ?? 0,
+      myRating: int.tryParse('${rawMy ?? ''}') ?? fallbackMyRating,
+    );
+  }
+}
+
+class LibrarySubmission {
+  const LibrarySubmission({
+    required this.id,
+    required this.status,
+    required this.title,
+    this.reason,
+    this.documentId,
+    this.createdAt,
+  });
+
+  final String id;
+  final String status;
+  final String title;
+  final String? reason;
+  final String? documentId;
+  final DateTime? createdAt;
+
+  bool get isApproved => const {'approved', 'accepted', 'published'}.contains(status);
+  bool get isRejected => const {'rejected', 'declined', 'not_accepted'}.contains(status);
+  bool get isPending => !isApproved && !isRejected;
+
+  factory LibrarySubmission.fromMap(Map<String, dynamic> map) => LibrarySubmission(
+    id: '${map['_id'] ?? map['id'] ?? ''}'.trim(),
+    status: '${map['status'] ?? 'pending'}'.trim().toLowerCase().replaceAll('-', '_').replaceAll(' ', '_'),
+    title: '${map['title'] ?? 'Untitled submission'}'.trim(),
+    reason: '${map['reason'] ?? map['rejectionReason'] ?? ''}'.trim().isEmpty
+        ? null
+        : '${map['reason'] ?? map['rejectionReason']}'.trim(),
+    documentId: '${map['documentId'] ?? ''}'.trim().isEmpty ? null : '${map['documentId']}'.trim(),
+    createdAt: DateTime.tryParse('${map['createdAt'] ?? map['submittedAt'] ?? ''}')?.toLocal(),
+  );
+
+  static List<LibrarySubmission> listFromPayload(Map<String, dynamic> payload) {
+    final list = extractResponseList(payload, const ['submissions', 'items', 'data']);
+    return [
+      for (final raw in list)
+        if ('${raw['_id'] ?? raw['id'] ?? ''}'.trim().isNotEmpty) LibrarySubmission.fromMap(raw),
+    ];
+  }
+}
+
+class LibraryCollectionDetail {
+  const LibraryCollectionDetail({
+    required this.collection,
+    this.documents = const [],
+    this.saved = false,
+  });
+
+  final LibraryCollection collection;
+  final List<LibraryDocument> documents;
+  final bool saved;
+
+  static LibraryCollectionDetail? fromPayload(Map<String, dynamic> payload) {
+    final root = payload['collection'] is Map
+        ? Map<String, dynamic>.from(payload['collection'] as Map)
+        : (payload['data'] is Map ? Map<String, dynamic>.from(payload['data'] as Map) : payload);
+    final col = LibraryCollection.fromMap(root);
+    if (col.id.isEmpty) return null;
+    final rawDocs = (root['documents'] as List?) ?? (payload['documents'] as List?) ?? const [];
+    final docs = <LibraryDocument>[
+      for (final raw in rawDocs)
+        if (raw is Map)
+          LibraryDocument.fromMap(
+            raw['document'] is Map ? Map<String, dynamic>.from(raw['document'] as Map) : Map<String, dynamic>.from(raw),
+          ),
+    ];
+    final isSaved = payload['saved'] == true || root['saved'] == true || col.isSaved;
+    return LibraryCollectionDetail(
+      collection: col.copyWith(isSaved: isSaved),
+      documents: docs,
+      saved: isSaved,
+    );
+  }
 }
 
 abstract final class LibraryCatalogLogic {
@@ -264,6 +465,13 @@ abstract final class LibraryCatalogLogic {
       }
     }
 
+    final rawCategories = payload['categories'];
+    final categories = <String>[
+      if (rawCategories is List)
+        for (final entry in rawCategories)
+          if ('${entry ?? ''}'.trim().isNotEmpty) '$entry'.trim(),
+    ];
+
     final pagination = payload['pagination'];
     bool hasMore = docs.length >= limit;
     if (pagination is Map) {
@@ -274,7 +482,11 @@ abstract final class LibraryCatalogLogic {
       }
     }
 
-    return LibraryDocumentsPageResult(documents: docs, hasMore: hasMore);
+    return LibraryDocumentsPageResult(
+      documents: docs,
+      hasMore: hasMore,
+      categories: categories,
+    );
   }
 
   static List<String> categoriesFrom(List<LibraryDocument> docs) {
