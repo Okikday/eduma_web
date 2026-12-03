@@ -1,2 +1,5 @@
 .env
+.dart_tool/
+build/
 web/flutter/
+.DS_Store

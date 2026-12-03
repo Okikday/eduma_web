@@ -1,1 +1,0 @@
-{"isEntrypoint":true,"deps":["jaspr|lib/client.dart","eduma_web|lib/main.client.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":[],"hasMain":true}
