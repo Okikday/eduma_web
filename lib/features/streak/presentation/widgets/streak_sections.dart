@@ -155,6 +155,7 @@ Component streakLeaderboardSection({
   required String currentUserId,
   String currentUserName = '',
   required ValueChanged<LeaderboardScope> onSelectScope,
+  ValueChanged<LeaderboardEntryData>? onTapEntry,
   required VoidCallback onRetry,
 }) {
   return section(classes: 'eduma-streak__leaderboard', [
@@ -181,6 +182,7 @@ Component streakLeaderboardSection({
       error: error,
       currentUserId: currentUserId,
       currentUserName: currentUserName,
+      onTapEntry: onTapEntry,
       onRetry: onRetry,
     ),
   ]);
@@ -192,6 +194,7 @@ Component _leaderboardBody({
   required String? error,
   required String currentUserId,
   required String currentUserName,
+  ValueChanged<LeaderboardEntryData>? onTapEntry,
   required VoidCallback onRetry,
 }) {
   return switch (status) {
@@ -225,7 +228,7 @@ Component _leaderboardBody({
       strong([.text('No one on the board yet')]),
       p([.text('Study this week and you could be the first.')]),
     ]),
-    .ready => _leaderboardRowsCard(data!, currentUserId, currentUserName),
+    .ready => _leaderboardRowsCard(data!, currentUserId, currentUserName, onTapEntry),
   };
 }
 
@@ -233,6 +236,7 @@ Component _leaderboardRowsCard(
   LeaderboardResponseData data,
   String currentUserId,
   String currentUserName,
+  ValueChanged<LeaderboardEntryData>? onTapEntry,
 ) {
   final me = data.me;
   final showSeparateMe = me != null && !data.entries.any((e) => e.userId == me.userId);
@@ -242,12 +246,13 @@ Component _leaderboardRowsCard(
         entry,
         isMe: entry.isMe || entry.userId == currentUserId,
         currentUserName: currentUserName,
+        onTapEntry: onTapEntry,
       ),
     if (showSeparateMe) ...[
       div(classes: 'eduma-streak__board-gap', attributes: {'aria-hidden': 'true'}, [
         edumaIcon(EdumaIcons.moreHorizontal, size: 18),
       ]),
-      _leaderboardRow(me, isMe: true, currentUserName: currentUserName),
+      _leaderboardRow(me, isMe: true, currentUserName: currentUserName, onTapEntry: onTapEntry),
     ],
   ]);
 }
@@ -256,13 +261,15 @@ Component _leaderboardRow(
   LeaderboardEntryData entry, {
   required bool isMe,
   required String currentUserName,
+  ValueChanged<LeaderboardEntryData>? onTapEntry,
 }) {
   final rawName = entry.name.trim();
   final trimmedName = (isMe && (rawName.isEmpty || rawName == 'Student') && currentUserName.isNotEmpty)
       ? currentUserName
       : rawName;
   final initial = trimmedName.isEmpty ? 'S' : trimmedName[0].toUpperCase();
-  return div(classes: isMe ? 'eduma-streak__board-row is-me' : 'eduma-streak__board-row', [
+  final clickable = !isMe && entry.userId.trim().isNotEmpty && onTapEntry != null;
+  final children = [
     span(classes: entry.rank <= 3 ? 'eduma-streak__row-rank is-top' : 'eduma-streak__row-rank', [
       .text('${entry.rank}'),
     ]),
@@ -275,7 +282,16 @@ Component _leaderboardRow(
       strong([.text('${entry.days} ${entry.days == 1 ? 'day' : 'days'}')]),
       span([.text(StreakSummaryData.formatMinutes(entry.minutes))]),
     ]),
-  ]);
+  ];
+  if (clickable) {
+    return button(
+      classes: 'eduma-streak__board-row is-clickable',
+      type: ButtonType.button,
+      onClick: () => onTapEntry(entry),
+      children,
+    );
+  }
+  return div(classes: isMe ? 'eduma-streak__board-row is-me' : 'eduma-streak__board-row', children);
 }
 
 /// Bottom privacy toggle + rule caption matching `StreakSettingsSection`.

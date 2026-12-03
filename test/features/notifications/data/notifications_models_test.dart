@@ -32,6 +32,31 @@ void main() {
       expect(item.isInvite, isTrue);
       expect(item.inviteId, 'inv-42');
       expect(item.spaceId, 'sp-9');
+      expect(item.canAcceptInvite, isTrue);
+      expect(item.canDeclineInvite, isTrue);
+
+      final declined = item.copyWith(
+        isRead: true,
+        data: {...item.data, 'inviteStatus': 'declined'},
+      );
+      expect(declined.canAcceptInvite, isFalse);
+      expect(declined.canDeclineInvite, isFalse);
+    });
+
+    test('join request status controls approve/decline eligibility', () {
+      final pending = EdumaNotification.fromMap({
+        '_id': 'n-2',
+        'type': 'join_request',
+        'title': 'Join request',
+        'data': {'spaceId': 'sp-1', 'requestId': 'req-1'},
+      });
+      expect(pending.canRespondJoinRequest, isTrue);
+
+      final approved = pending.copyWith(
+        isRead: true,
+        data: {...pending.data, 'requestStatus': 'approved'},
+      );
+      expect(approved.canRespondJoinRequest, isFalse);
     });
   });
 }

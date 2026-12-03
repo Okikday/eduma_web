@@ -7,6 +7,7 @@ import '../../../../core/data/eduma_memory_cache.dart';
 import '../../../../core/presentation/desktop_scaffolds.dart';
 import '../../../../core/presentation/eduma_icons.dart';
 import '../../../../core/presentation/eduma_link.dart';
+import '../../../../core/presentation/eduma_toast.dart';
 import '../../../../core/utils/date_formatters.dart';
 import '../../../auth/logic/auth_actions.dart';
 import '../../../main/data/main_space.dart';
@@ -40,6 +41,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   bool _loadingMore = false;
   bool _markingAll = false;
   Set<String> _busyIds = const {};
+  final Map<String, Timer> _pendingDeleteTimers = {};
   String? _error;
   String? _notice;
   bool _noticeIsError = false;
@@ -60,6 +62,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
       }
     }
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    for (final timer in _pendingDeleteTimers.values) {
+      timer.cancel();
+    }
+    _pendingDeleteTimers.clear();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -115,6 +126,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
         unreadCount: _unreadCount,
         hasMore: _hasMore,
       );
+    } else if (EdumaMemoryCache.instance.notifications case final existing?) {
+      EdumaMemoryCache.instance.notifications = NotificationsCacheData(
+        items: existing.items.where((entry) => _items.any((cur) => cur.id == entry.id) || entry.kind != _filter.kindFallback).toList(),
+        unreadCount: _unreadCount,
+        hasMore: existing.hasMore,
+      );
     }
   }
 
@@ -131,10 +148,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
     });
 
     try {
-      // Backend filter accepts all/unread/invites cleanly; schedule fetches all and filters locally.
-      final apiFilter = _filter == .schedule ? NotificationFilterTab.all : _filter;
       final result = await NotificationsActions.loadNotifications(
-        filter: apiFilter,
+        filter: _filter,
         page: nextPage,
         limit: _pageLimit,
       );
@@ -171,9 +186,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
     unawaited(_loadPage(reset: true));
   }
 
-  Future<void> _toggleRead(EdumaNotification item) async {
+  Future<void> _toggleRead(EdumaNotification item, {bool? forceRead}) async {
     if (_busyIds.contains(item.id)) return;
-    final nextRead = !item.isRead;
+    final nextRead = forceRead ?? !item.isRead;
+    if (nextRead == item.isRead) return;
     setState(() => _busyIds = {..._busyIds, item.id});
     try {
       if (nextRead) {
@@ -231,25 +247,50 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
   }
 
-  Future<void> _deleteItem(EdumaNotification item) async {
+  void _deleteItem(EdumaNotification item) {
     if (_busyIds.contains(item.id)) return;
-    setState(() => _busyIds = {..._busyIds, item.id});
-    try {
-      await NotificationsActions.deleteNotification(item.id);
-      if (!mounted) return;
-      setState(() {
-        _items = _items.where((entry) => entry.id != item.id).toList();
-        if (!item.isRead && _unreadCount > 0) _unreadCount--;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _notice = 'Could not delete notification.';
-        _noticeIsError = true;
-      });
-    } finally {
-      if (mounted) setState(() => _busyIds = {..._busyIds}..remove(item.id));
-    }
+    final previousItems = _items;
+    final previousUnread = _unreadCount;
+
+    setState(() {
+      _busyIds = {..._busyIds, item.id};
+      _items = _items.where((entry) => entry.id != item.id).toList();
+      if (!item.isRead && _unreadCount > 0) _unreadCount--;
+    });
+    _syncNotificationsCache();
+
+    _pendingDeleteTimers[item.id]?.cancel();
+    _pendingDeleteTimers[item.id] = Timer(const Duration(milliseconds: 4500), () async {
+      _pendingDeleteTimers.remove(item.id);
+      try {
+        await NotificationsActions.deleteNotification(item.id);
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _items = previousItems;
+          _unreadCount = previousUnread;
+        });
+        _syncNotificationsCache();
+        EdumaToast.error('Could not delete notification.');
+      } finally {
+        if (mounted) setState(() => _busyIds = {..._busyIds}..remove(item.id));
+      }
+    });
+
+    EdumaToast.show(
+      'Notification deleted',
+      actionLabel: 'Undo',
+      onAction: () {
+        _pendingDeleteTimers.remove(item.id)?.cancel();
+        if (!mounted) return;
+        setState(() {
+          _items = previousItems;
+          _unreadCount = previousUnread;
+          _busyIds = {..._busyIds}..remove(item.id);
+        });
+        _syncNotificationsCache();
+      },
+    );
   }
 
   Future<void> _handleInvite(EdumaNotification item, {required bool accept}) async {
@@ -273,32 +314,107 @@ class _NotificationsPageState extends State<NotificationsPage> {
         await NotificationsActions.markRead(item.id);
       }
       if (!mounted) return;
+      final nextData = {
+        ...item.data,
+        'inviteStatus': accept ? 'accepted' : 'declined',
+        if (targetSpaceId != null) 'spaceId': targetSpaceId,
+      };
       setState(() {
         _items = [
           for (final entry in _items)
-            if (entry.id == item.id) entry.copyWith(isRead: true) else entry,
+            if (entry.id == item.id) entry.copyWith(isRead: true, data: nextData) else entry,
         ];
         if (!item.isRead && _unreadCount > 0) _unreadCount--;
-        _notice = accept
-            ? 'Space invite accepted${targetSpaceId != null ? ' — open Space detail to jump in.' : '.'}'
-            : 'Invite declined.';
-        _noticeIsError = false;
       });
       _syncNotificationsCache();
+      EdumaToast.success(accept ? 'Joined space.' : 'Invite declined.');
     } on AuthApiException catch (error) {
       if (!mounted) return;
-      setState(() {
-        _notice = error.message;
-        _noticeIsError = true;
-      });
+      EdumaToast.error(error.message);
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _notice = accept ? 'Could not accept invite.' : 'Could not decline invite.';
-        _noticeIsError = true;
-      });
+      EdumaToast.error(accept ? 'Could not accept invite.' : 'Could not decline invite.');
     } finally {
       if (mounted) setState(() => _busyIds = {..._busyIds}..remove(item.id));
+    }
+  }
+
+  Future<void> _handleJoinRequest(EdumaNotification item, {required bool approve}) async {
+    final sId = item.spaceId;
+    final rId = item.requestId;
+    if (sId == null || rId == null || _busyIds.contains(item.id)) return;
+    setState(() {
+      _busyIds = {..._busyIds, item.id};
+      _notice = null;
+    });
+    try {
+      if (approve) {
+        await NotificationsActions.approveJoinRequest(sId, rId);
+      } else {
+        await NotificationsActions.declineJoinRequest(sId, rId);
+      }
+      await NotificationsActions.markRead(item.id);
+      if (!mounted) return;
+      final nextData = {
+        ...item.data,
+        'requestStatus': approve ? 'approved' : 'declined',
+      };
+      setState(() {
+        _items = [
+          for (final entry in _items)
+            if (entry.id == item.id) entry.copyWith(isRead: true, data: nextData) else entry,
+        ];
+        if (!item.isRead && _unreadCount > 0) _unreadCount--;
+      });
+      _syncNotificationsCache();
+      EdumaToast.success(approve ? 'Join request approved.' : 'Join request declined.');
+    } on AuthApiException catch (error) {
+      if (!mounted) return;
+      EdumaToast.error(error.message);
+    } catch (_) {
+      if (!mounted) return;
+      EdumaToast.error(approve ? 'Could not approve request.' : 'Could not decline request.');
+    } finally {
+      if (mounted) setState(() => _busyIds = {..._busyIds}..remove(item.id));
+    }
+  }
+
+  String? _targetRouteFor(EdumaNotification item) {
+    if (item.spaceId != null && item.pageId != null) {
+      final isCanvas = (item.pageType ?? '').toLowerCase().contains('canvas');
+      return Uri(
+        path: isCanvas ? '/spacePageCanvas' : '/spacePageStatic',
+        queryParameters: {'id': item.pageId!, 'spaceId': item.spaceId!},
+      ).toString();
+    }
+    if (item.spaceId != null && item.eventId != null) {
+      return Uri(
+        path: '/spaceDetail',
+        queryParameters: {
+          'id': item.spaceId!,
+          'tab': 'events',
+          'eventId': item.eventId!,
+        },
+      ).toString();
+    }
+    if (item.spaceId != null) {
+      return '/spaceDetail?id=${Uri.encodeQueryComponent(item.spaceId!)}';
+    }
+    return switch (item.kind) {
+      .schedule => '/calendarTab',
+      .streak || .milestone => '/streak',
+      .whatsapp => '/whatsapp',
+      _ => item.documentId != null ? '/libraryTab' : null,
+    };
+  }
+
+  void _openItem(BuildContext context, EdumaNotification item) {
+    if (!item.isRead) {
+      unawaited(_toggleRead(item, forceRead: true));
+    }
+    final dest = _targetRouteFor(item);
+    if (dest != null) {
+      edumaNavigate(context, dest);
     }
   }
 
@@ -356,7 +472,19 @@ class _NotificationsPageState extends State<NotificationsPage> {
               [.text(tab.label)],
             ),
         ]),
-        if (visibleItems.isEmpty && !_loading)
+        if (_loading && visibleItems.isEmpty)
+          div(classes: 'eduma-notifications__list', [
+            for (var idx = 0; idx < 5; idx++)
+              div(classes: 'eduma-notifications__item eduma-notifications__skel', [
+                span(classes: 'eduma-notifications__skel-icon', []),
+                div(classes: 'eduma-notifications__skel-lines', [
+                  span(classes: 'eduma-notifications__skel-line is-short', []),
+                  span(classes: 'eduma-notifications__skel-line', []),
+                  span(classes: 'eduma-notifications__skel-line is-mid', []),
+                ]),
+              ]),
+          ])
+        else if (visibleItems.isEmpty)
           _emptyStateFor(_filter)
         else
           div(classes: 'eduma-notifications__list', [
@@ -364,13 +492,21 @@ class _NotificationsPageState extends State<NotificationsPage> {
               _notificationCard(
                 item,
                 busy: _busyIds.contains(item.id),
+                hasTarget: _targetRouteFor(item) != null,
+                onOpen: () => _openItem(context, item),
                 onToggleRead: () => unawaited(_toggleRead(item)),
-                onDelete: () => unawaited(_deleteItem(item)),
-                onAcceptInvite: (item.inviteId != null || item.inviteCode != null)
+                onDelete: () => _deleteItem(item),
+                onAcceptInvite: item.canAcceptInvite
                     ? () => unawaited(_handleInvite(item, accept: true))
                     : null,
-                onDeclineInvite: item.inviteId != null
+                onDeclineInvite: item.canDeclineInvite
                     ? () => unawaited(_handleInvite(item, accept: false))
+                    : null,
+                onApproveRequest: item.canRespondJoinRequest
+                    ? () => unawaited(_handleJoinRequest(item, approve: true))
+                    : null,
+                onDeclineRequest: item.canRespondJoinRequest
+                    ? () => unawaited(_handleJoinRequest(item, approve: false))
                     : null,
               ),
           ]),
@@ -392,8 +528,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 }
 
+extension on NotificationFilterTab {
+  EdumaNotificationKind? get kindFallback => switch (this) {
+    .schedule => .schedule,
+    .invites => .invite,
+    _ => null,
+  };
+}
+
 Component _emptyStateFor(NotificationFilterTab filter) {
-  final (title, subtitle) = switch (filter) {
+  final (titleText, subtitle) = switch (filter) {
     .unread => ('No unread notifications', "You've read everything. Nice work!"),
     .invites => ('No invites yet', 'Space invitations and join requests will appear here'),
     .schedule => ('No schedule reminders', 'Upcoming class and study session reminders will show up here'),
@@ -403,7 +547,7 @@ Component _emptyStateFor(NotificationFilterTab filter) {
     span(classes: 'eduma-notifications__empty-icon', [
       edumaIcon(EdumaIcons.notifications, size: 28),
     ]),
-    strong([.text(title)]),
+    strong([.text(titleText)]),
     p([.text(subtitle)]),
   ]);
 }
@@ -425,88 +569,132 @@ Object _notificationIcon(EdumaNotificationKind kind) => switch (kind) {
 Component _notificationCard(
   EdumaNotification item, {
   required bool busy,
+  required bool hasTarget,
+  required VoidCallback onOpen,
   required VoidCallback onToggleRead,
   required VoidCallback onDelete,
   VoidCallback? onAcceptInvite,
   VoidCallback? onDeclineInvite,
+  VoidCallback? onApproveRequest,
+  VoidCallback? onDeclineRequest,
 }) {
   final kind = item.kind;
   final classes = [
     'eduma-notifications__item',
     'eduma-notifications__item--${kind.cssModifier}',
     if (!item.isRead) 'is-unread',
+    if (hasTarget) 'is-clickable',
   ].join(' ');
   final timeLabel = formatRelativeTimeLabel(item.createdAt);
 
-  return article(classes: classes, [
-    span(classes: 'eduma-notifications__icon', [
-      edumaIcon(_notificationIcon(kind), size: 20),
-    ]),
-    div(classes: 'eduma-notifications__copy', [
-      div(classes: 'eduma-notifications__top', [
-        span(classes: 'eduma-notifications__badge', [.text(kind.label)]),
-        if (timeLabel.isNotEmpty) span(classes: 'eduma-notifications__time', [.text(timeLabel)]),
-        if (!item.isRead)
-          span(classes: 'eduma-notifications__unread-dot', attributes: {'aria-label': 'Unread'}, []),
+  return article(
+    classes: classes,
+    events: hasTarget
+        ? {'click': (_) => onOpen()}
+        : const {},
+    [
+      span(classes: 'eduma-notifications__icon', [
+        edumaIcon(_notificationIcon(kind), size: 20),
       ]),
-      h3([.text(item.title)]),
-      if (item.body.isNotEmpty) p([.text(item.body)]),
-      if (kind == .invite && item.inviteStatus == 'requested')
-        div(classes: 'eduma-notifications__outcome', [
-          edumaIcon(EdumaIcons.clock, size: 14),
-          .text('Request sent · waiting for approval'),
-        ])
-      else if (kind == .joinRequest && item.requestStatus == 'approved')
-        div(classes: 'eduma-notifications__outcome is-success', [
-          edumaIcon(EdumaIcons.tickCircle, size: 14),
-          .text('Approved · added to the space'),
-        ])
-      else if (kind == .joinRequest && item.requestStatus == 'declined')
-        div(classes: 'eduma-notifications__outcome', [
-          edumaIcon(EdumaIcons.closeCircle, size: 14),
-          .text('Declined'),
+      div(classes: 'eduma-notifications__copy', [
+        div(classes: 'eduma-notifications__top', [
+          span(classes: 'eduma-notifications__badge', [.text(kind.label)]),
+          if (timeLabel.isNotEmpty) span(classes: 'eduma-notifications__time', [.text(timeLabel)]),
+          if (!item.isRead)
+            span(classes: 'eduma-notifications__unread-dot', attributes: {'aria-label': 'Unread'}, []),
         ]),
-      div(classes: 'eduma-notifications__actions', [
-        if (item.canAcceptInvite && onAcceptInvite != null)
-          button(
-            classes: 'eduma-notifications__invite-btn',
-            type: ButtonType.button,
-            disabled: busy,
-            onClick: onAcceptInvite,
-            [
-              edumaIcon(EdumaIcons.userAdd, size: 14),
-              .text(busy ? 'Joining…' : 'Accept & Join Space'),
-            ],
-          ),
-        if (item.isInvite && onDeclineInvite != null)
-          button(
-            classes: 'eduma-notifications__decline-btn',
-            type: ButtonType.button,
-            disabled: busy,
-            onClick: onDeclineInvite,
-            [.text('Decline')],
-          ),
-        if (item.spaceId != null)
-          edumaLink(
-            to: '/spaceDetail?id=${Uri.encodeQueryComponent(item.spaceId!)}',
-            classes: 'eduma-space-link',
-            children: [edumaIcon(EdumaIcons.layer, size: 14), .text('Open space')],
-          ),
-        button(
-          classes: 'eduma-notifications__text-btn',
-          type: ButtonType.button,
-          disabled: busy,
-          onClick: onToggleRead,
-          [.text(item.isRead ? 'Mark unread' : 'Mark read')],
-        ),
-        button(
-          classes: 'eduma-notifications__text-btn eduma-notifications__text-btn--danger',
-          type: ButtonType.button,
-          disabled: busy,
-          onClick: onDelete,
-          [.text('Delete')],
+        h3([.text(item.title)]),
+        if (item.body.isNotEmpty) p([.text(item.body)]),
+        if (kind == .invite && item.inviteStatus == 'accepted')
+          div(classes: 'eduma-notifications__outcome is-success', [
+            edumaIcon(EdumaIcons.tickCircle, size: 14),
+            .text('Accepted · added to the space'),
+          ])
+        else if (kind == .invite && item.inviteStatus == 'declined')
+          div(classes: 'eduma-notifications__outcome', [
+            edumaIcon(EdumaIcons.closeCircle, size: 14),
+            .text('Declined'),
+          ])
+        else if (kind == .invite && item.inviteStatus == 'requested')
+          div(classes: 'eduma-notifications__outcome', [
+            edumaIcon(EdumaIcons.clock, size: 14),
+            .text('Request sent · waiting for approval'),
+          ])
+        else if (kind == .joinRequest && item.requestStatus == 'approved')
+          div(classes: 'eduma-notifications__outcome is-success', [
+            edumaIcon(EdumaIcons.tickCircle, size: 14),
+            .text('Approved · added to the space'),
+          ])
+        else if (kind == .joinRequest && item.requestStatus == 'declined')
+          div(classes: 'eduma-notifications__outcome', [
+            edumaIcon(EdumaIcons.closeCircle, size: 14),
+            .text('Declined'),
+          ]),
+        div(
+          classes: 'eduma-notifications__actions',
+          events: {'click': (ev) => ev.stopPropagation()},
+          [
+            if (onAcceptInvite != null)
+              button(
+                classes: 'eduma-notifications__invite-btn',
+                type: ButtonType.button,
+                disabled: busy,
+                onClick: onAcceptInvite,
+                [
+                  edumaIcon(EdumaIcons.userAdd, size: 14),
+                  .text(busy ? 'Joining…' : 'Accept & Join Space'),
+                ],
+              ),
+            if (onDeclineInvite != null)
+              button(
+                classes: 'eduma-notifications__decline-btn',
+                type: ButtonType.button,
+                disabled: busy,
+                onClick: onDeclineInvite,
+                [.text('Decline')],
+              ),
+            if (onApproveRequest != null)
+              button(
+                classes: 'eduma-notifications__invite-btn',
+                type: ButtonType.button,
+                disabled: busy,
+                onClick: onApproveRequest,
+                [
+                  edumaIcon(EdumaIcons.tickCircle, size: 14),
+                  .text(busy ? 'Approving…' : 'Approve'),
+                ],
+              ),
+            if (onDeclineRequest != null)
+              button(
+                classes: 'eduma-notifications__decline-btn',
+                type: ButtonType.button,
+                disabled: busy,
+                onClick: onDeclineRequest,
+                [.text('Decline')],
+              ),
+            if (item.spaceId != null)
+              edumaLink(
+                to: '/spaceDetail?id=${Uri.encodeQueryComponent(item.spaceId!)}',
+                classes: 'eduma-space-link',
+                children: [edumaIcon(EdumaIcons.layer, size: 14), .text('Open space')],
+              ),
+            button(
+              classes: 'eduma-notifications__text-btn',
+              type: ButtonType.button,
+              disabled: busy,
+              onClick: onToggleRead,
+              [.text(item.isRead ? 'Mark unread' : 'Mark read')],
+            ),
+            button(
+              classes: 'eduma-notifications__text-btn eduma-notifications__text-btn--danger',
+              type: ButtonType.button,
+              disabled: busy,
+              onClick: onDelete,
+              [.text('Delete')],
+            ),
+          ],
         ),
       ]),
-    ]),
-  ]);
+    ],
+  );
 }

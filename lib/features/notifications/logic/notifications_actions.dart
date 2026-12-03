@@ -25,4 +25,10 @@ abstract final class NotificationsActions {
   static Future<String?> acceptInvite(String inviteId) => _api.acceptInvite(inviteId);
 
   static Future<void> declineInvite(String inviteId) => _api.declineInvite(inviteId);
+
+  static Future<void> approveJoinRequest(String spaceId, String requestId) =>
+      _api.approveJoinRequest(spaceId, requestId);
+
+  static Future<void> declineJoinRequest(String spaceId, String requestId) =>
+      _api.declineJoinRequest(spaceId, requestId);
 }

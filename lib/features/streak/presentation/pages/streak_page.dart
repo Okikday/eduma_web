@@ -6,6 +6,8 @@ import 'package:jaspr/jaspr.dart';
 import '../../../../core/data/eduma_memory_cache.dart';
 import '../../../../core/presentation/desktop_scaffolds.dart';
 import '../../../../core/presentation/eduma_icons.dart';
+import '../../../../core/presentation/eduma_toast.dart';
+import '../../../../core/presentation/public_user_profile_dialog.dart';
 import '../../../auth/data/auth_api.dart';
 import '../../data/streak_api.dart';
 import '../../data/streak_models.dart';
@@ -37,6 +39,7 @@ class _StreakPageState extends State<StreakPage> {
   bool _boardRefreshing = false;
   String? _boardError;
   bool _boardUnavailable = false;
+  PublicUserProfileArgs? _inspectingUser;
 
   @override
   void initState() {
@@ -177,14 +180,19 @@ class _StreakPageState extends State<StreakPage> {
         _leaderboardVisible = confirmed;
         _savingVisibility = false;
       });
+      EdumaToast.success(
+        confirmed ? 'Visible on leaderboards.' : 'Hidden from leaderboards.',
+      );
       unawaited(_loadBoard(_scope));
     } catch (error) {
       if (!mounted) return;
+      final msg = _friendlyError(error);
       setState(() {
         _leaderboardVisible = prev;
         _savingVisibility = false;
-        _error = _friendlyError(error);
+        _error = msg;
       });
+      EdumaToast.error(msg);
     }
   }
 
@@ -192,19 +200,30 @@ class _StreakPageState extends State<StreakPage> {
 
   @override
   Component build(BuildContext context) {
-    if (_loading) {
-      return div(classes: 'eduma-page-loading', [
-        span(classes: 'main-home__spinner', []),
-      ]);
-    }
-
     return adaptivePageScaffold(
       title: 'Streak',
       maxWidth: 1120,
       fullBleed: true, // Source web: popup pages render full-window (no ReadableWidth).
       fallbackHref: '/home',
+      trailing: !_authenticated
+          ? null
+          : button(
+              classes: 'eduma-desktop-pill eduma-desktop-pill--outlined',
+              type: ButtonType.button,
+              disabled: _loading || _boardRefreshing,
+              attributes: {'aria-label': 'Refresh streak', 'title': 'Refresh'},
+              onClick: () => unawaited(_load(keepCachedContent: true)),
+              [edumaIcon(EdumaIcons.refresh, size: 16)],
+            ),
       body: [
         div(classes: 'eduma-streak', [_buildContent()]),
+      ],
+      overlays: [
+        if (_inspectingUser case final inspecting?)
+          PublicUserProfileDialog(
+            args: inspecting,
+            onClose: () => setState(() => _inspectingUser = null),
+          ),
       ],
     );
   }
@@ -248,6 +267,13 @@ class _StreakPageState extends State<StreakPage> {
         currentUserId: _currentUserId,
         currentUserName: _currentUserName,
         onSelectScope: _selectScope,
+        onTapEntry: (entry) => setState(
+          () => _inspectingUser = PublicUserProfileArgs(
+            userId: entry.userId,
+            name: entry.name,
+            avatarUrl: entry.avatarUrl,
+          ),
+        ),
         onRetry: () {
           _boardUnavailable = false;
           unawaited(_loadBoard(_scope));

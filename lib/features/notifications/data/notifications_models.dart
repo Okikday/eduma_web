@@ -95,6 +95,16 @@ class EdumaNotification {
 
   String? get spaceId => _stringValue(data['spaceId']);
 
+  String? get requestId => _stringValue(data['requestId'] ?? data['joinRequestId']);
+
+  String? get pageId => _stringValue(data['pageId']);
+
+  String? get pageType => _stringValue(data['pageType']);
+
+  String? get eventId => _stringValue(data['eventId']);
+
+  String? get documentId => _stringValue(data['documentId']);
+
   String? get inviteId => _stringValue(data['inviteId']);
 
   String? get inviteCode => _stringValue(data['inviteCode'] ?? data['code']);
@@ -104,16 +114,34 @@ class EdumaNotification {
   String? get requestStatus => _stringValue(data['requestStatus'])?.toLowerCase();
 
   bool get canAcceptInvite =>
-      isInvite && inviteStatus != 'accepted' && inviteStatus != 'requested' && (inviteId != null || inviteCode != null);
+      isInvite &&
+      inviteStatus != 'accepted' &&
+      inviteStatus != 'declined' &&
+      inviteStatus != 'requested' &&
+      (inviteId != null || inviteCode != null);
 
-  EdumaNotification copyWith({bool? isRead}) => EdumaNotification(
+  bool get canDeclineInvite =>
+      isInvite &&
+      inviteStatus != 'accepted' &&
+      inviteStatus != 'declined' &&
+      inviteStatus != 'requested' &&
+      inviteId != null;
+
+  bool get canRespondJoinRequest =>
+      kind == .joinRequest &&
+      requestStatus != 'approved' &&
+      requestStatus != 'declined' &&
+      spaceId != null &&
+      requestId != null;
+
+  EdumaNotification copyWith({bool? isRead, Map<String, dynamic>? data}) => EdumaNotification(
     id: id,
     type: type,
     title: title,
     body: body,
     isRead: isRead ?? this.isRead,
     createdAt: createdAt,
-    data: data,
+    data: data ?? this.data,
   );
 
   factory EdumaNotification.fromMap(Map<String, dynamic> map) {

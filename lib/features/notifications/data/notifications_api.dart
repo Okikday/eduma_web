@@ -69,4 +69,16 @@ class NotificationsApi {
       '/spaces/invites/${Uri.encodeComponent(inviteId)}/decline',
     );
   }
+
+  Future<void> approveJoinRequest(String spaceId, String requestId) async {
+    await _auth.postAuthenticated(
+      '/spaces/${Uri.encodeComponent(spaceId)}/join-requests/${Uri.encodeComponent(requestId)}/approve',
+    );
+  }
+
+  Future<void> declineJoinRequest(String spaceId, String requestId) async {
+    await _auth.postAuthenticated(
+      '/spaces/${Uri.encodeComponent(spaceId)}/join-requests/${Uri.encodeComponent(requestId)}/decline',
+    );
+  }
 }

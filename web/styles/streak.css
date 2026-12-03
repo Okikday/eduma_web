@@ -87,24 +87,30 @@
   gap: 16px;
   padding: 20px;
   border-radius: var(--eduma-radius-xl);
+  color: #ffffff;
+  box-shadow: var(--eduma-card-shadow);
 }
 
 .eduma-streak__hero.is-warm {
-  border: 1px solid color-mix(in srgb, var(--eduma-warning) 18%, transparent);
-  background: color-mix(in srgb, var(--eduma-warning) 8%, var(--eduma-surface));
+  border: 0;
+  background: linear-gradient(135deg, #c76109 0%, #9a3412 100%);
+}
+
+:root[data-theme="dark"] .eduma-streak__hero.is-warm {
+  background: linear-gradient(135deg, #a64d08 0%, #7c2d12 100%);
 }
 
 .eduma-streak__hero.is-idle {
-  border: 1px solid color-mix(in srgb, var(--eduma-primary) 16%, transparent);
-  background: color-mix(in srgb, var(--eduma-primary) 8%, var(--eduma-surface));
+  border: 0;
+  background: var(--eduma-primary);
 }
 
 .eduma-streak__ring-wrap {
   position: relative;
   display: grid;
-  width: 64px;
-  height: 64px;
-  flex: 0 0 64px;
+  width: 72px;
+  height: 72px;
+  flex: 0 0 72px;
   place-items: center;
 }
 
@@ -163,27 +169,27 @@
 }
 
 .eduma-streak__progress-ring {
-  --size: 64px;
-  --thickness: 4px;
-  --track-color: rgb(16 24 40 / 8%);
-  --fill-color: var(--eduma-primary);
+  --size: 72px;
+  --thickness: 5px;
+  --track-color: rgb(255 255 255 / 22%);
+  --fill-color: #ffffff;
   width: var(--size);
   height: var(--size);
 }
 
 .eduma-streak__progress-ring.is-warning {
-  --fill-color: var(--eduma-warning);
+  --fill-color: #fde047;
 }
 
 .eduma-streak__ring-center {
   position: absolute;
   display: grid;
   place-items: center;
-  color: rgb(75 36 210 / 70%);
+  color: rgb(255 255 255 / 90%);
 }
 
 .eduma-streak__ring-center.is-active {
-  color: var(--eduma-warning);
+  color: #fde047;
 }
 
 .eduma-streak__hero-copy {
@@ -198,7 +204,7 @@
 }
 
 .eduma-streak__hero-num {
-  color: color-mix(in srgb, var(--eduma-warning) 85%, var(--eduma-text));
+  color: #ffffff;
   font-size: 38px;
   font-weight: 800;
   line-height: 1.05;
@@ -206,11 +212,11 @@
 }
 
 .eduma-streak__hero-num.is-done {
-  color: var(--eduma-warning);
+  color: #fde047;
 }
 
 .eduma-streak__hero-unit {
-  color: color-mix(in srgb, var(--eduma-warning) 28%, var(--eduma-text));
+  color: rgb(255 255 255 / 88%);
   font-size: 15.5px;
   font-weight: 700;
   letter-spacing: -0.2px;
@@ -218,7 +224,7 @@
 
 .eduma-streak__hero-headline {
   margin: 0;
-  color: color-mix(in srgb, var(--eduma-primary) 30%, var(--eduma-text));
+  color: #ffffff;
   font-size: 20px;
   font-weight: 700;
   line-height: 1.25;
@@ -226,7 +232,7 @@
 
 .eduma-streak__hero-sub {
   margin: 4px 0 0;
-  color: var(--eduma-text-secondary);
+  color: rgb(255 255 255 / 84%);
   font-size: 14px;
   font-weight: 500;
   line-height: 1.35;
@@ -324,7 +330,7 @@
 }
 
 .eduma-streak__dot.is-empty {
-  border: 1.5px solid rgb(16 24 40 / 8%);
+  border: 1.5px solid var(--eduma-border);
 }
 
 .eduma-streak__day-ring-wrap {
@@ -338,7 +344,7 @@
 .eduma-streak__day-ring {
   --size: 34px;
   --thickness: 2.5px;
-  --track-color: rgb(16 24 40 / 8%);
+  --track-color: var(--eduma-border);
   --fill-color: var(--eduma-primary);
   width: var(--size);
   height: var(--size);
@@ -352,7 +358,7 @@
   position: absolute;
   display: grid;
   place-items: center;
-  color: rgb(75 36 210 / 60%);
+  color: color-mix(in srgb, var(--eduma-primary) 70%, transparent);
 }
 
 .eduma-streak__day-ring-icon.is-active {
@@ -362,7 +368,7 @@
 .eduma-streak__divider {
   height: 1px;
   margin: 12px 0;
-  background: rgb(16 24 40 / 6%);
+  background: var(--eduma-divider);
 }
 
 .eduma-streak__week-meta {
@@ -393,9 +399,11 @@
   display: flex;
   align-items: center;
   padding: 16px 8px;
-  border: 1px solid color-mix(in srgb, var(--eduma-primary) 14%, transparent);
+  border: 0;
   border-radius: var(--eduma-radius-xl);
-  background: color-mix(in srgb, var(--eduma-primary) 5%, var(--eduma-surface));
+  background: var(--eduma-primary);
+  color: #ffffff;
+  box-shadow: var(--eduma-card-shadow);
 }
 
 .eduma-streak__stat-cell {
@@ -409,13 +417,13 @@
 }
 
 .eduma-streak__stat-cell strong {
-  color: var(--eduma-text);
+  color: #ffffff;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .eduma-streak__stat-cell span {
-  color: var(--eduma-text-secondary);
+  color: rgb(255 255 255 / 80%);
   font-size: 12px;
   font-weight: 500;
 }
@@ -424,7 +432,7 @@
   width: 1px;
   height: 28px;
   flex: 0 0 1px;
-  background: color-mix(in srgb, var(--eduma-primary) 12%, transparent);
+  background: rgb(255 255 255 / 22%);
 }
 
 /* ── Leaderboard Section ────────────────────────────────────────────────── */
@@ -460,9 +468,9 @@
   height: 38px;
   padding: 3px;
   margin-bottom: 12px;
-  border: 1px solid rgb(16 24 40 / 10%);
+  border: 1px solid var(--eduma-card-border);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--eduma-card) 75%, transparent);
+  background: var(--eduma-segmented-bg);
 }
 
 .eduma-streak__seg-btn {
