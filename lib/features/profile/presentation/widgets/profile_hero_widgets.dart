@@ -166,7 +166,6 @@ Component profileMobileHeaderCard({
   final avatarUrl = mainHomeSafeImageUrl(user['avatarUrl'] ?? user['profilePic']);
   final username = '${user['username'] ?? ''}'.trim();
   final role = session.role.trim().toUpperCase();
-  final isVerified = user['isEmailVerified'] == true;
 
   return div(classes: 'eduma-profile__mobile-card', [
     button(
@@ -190,7 +189,7 @@ Component profileMobileHeaderCard({
     div(classes: 'eduma-profile__mobile-meta', [
       div(classes: 'eduma-profile__name-row', [
         h2([.text(displayName)]),
-        if (isVerified)
+        if (user['isVerified'] == true)
           span(classes: 'eduma-profile__verified-gold', [
             edumaIcon(EdumaIcons.verify, size: 18),
           ]),

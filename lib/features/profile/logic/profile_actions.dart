@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../core/presentation/flutter_host.dart';
 import '../../auth/data/auth_api.dart';
 import '../data/profile_api.dart';
@@ -43,6 +45,16 @@ abstract final class ProfileActions {
     newPassword: newPassword,
   );
 
+  static Future<Map<String, dynamic>> uploadAvatar({
+    required Uint8List bytes,
+    required String filename,
+    required String contentType,
+  }) => _api.uploadAvatar(
+    bytes: bytes,
+    filename: filename,
+    contentType: contentType,
+  );
+
   static Future<Map<String, dynamic>> updateLearnerProfile({
     String? level,
     String? fieldOfStudy,
@@ -52,6 +64,36 @@ abstract final class ProfileActions {
     fieldOfStudy: fieldOfStudy,
     school: school,
   );
+
+  static Future<List<ProfileMemoryItem>> loadMemory() => _api.loadMemory();
+
+  static Future<ProfileMemoryItem?> createMemory({
+    required ProfileMemoryCategory category,
+    required String title,
+    required String content,
+  }) => _api.createMemory(category: category, title: title, content: content);
+
+  static Future<ProfileMemoryItem?> updateMemory(
+    String id, {
+    String? title,
+    String? content,
+    bool? pinned,
+  }) => _api.updateMemory(id, title: title, content: content, pinned: pinned);
+
+  static Future<void> deleteMemory(String id) => _api.deleteMemory(id);
+
+  static Future<List<ProfileMemoryItem>> updateMemoryFromPrompt(String prompt) =>
+      _api.updateMemoryFromPrompt(prompt);
+
+  static Future<String> exportMemoryMarkdown() => _api.exportMemoryMarkdown();
+
+  static Future<void> importMemoryMarkdown(String markdown) =>
+      _api.importMemoryMarkdown(markdown);
+
+  static Future<void> sendFeedback({
+    required String category,
+    required String message,
+  }) => _api.sendFeedback(category: category, message: message);
 
   static Future<void> signOutAllDevices() {
     FlutterHost.dispose();

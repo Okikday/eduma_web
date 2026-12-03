@@ -4,7 +4,6 @@ import 'package:jaspr/jaspr.dart';
 import '../../../../core/presentation/eduma_icons.dart';
 import '../../../../core/presentation/eduma_link.dart';
 import '../../../main/data/main_space.dart';
-import '../../../main/presentation/widgets/main_home_helpers.dart';
 
 /// Top-level tabs on Profile & Settings.
 enum ProfileTabSection {
@@ -16,11 +15,12 @@ enum ProfileTabSection {
   final String label;
 }
 
-/// Interactive setting states shown across the 9 grouped sections.
+/// Interactive setting states shown across the grouped sections.
 class ProfileSettingsViewModel {
   const ProfileSettingsViewModel({
     required this.email,
     this.aboutYou = '',
+    this.planBadge = 'Free',
     required this.spaceGridView,
     required this.spaceSort,
     required this.allowSpaceAdds,
@@ -30,13 +30,20 @@ class ProfileSettingsViewModel {
     required this.autoZoom,
     required this.elementSheet,
     required this.checklistProgress,
+    required this.showPinnedPages,
     required this.autoApproveAi,
+    required this.aiAutoTranscribe,
     required this.themeMode,
+    required this.paletteLabel,
+    required this.fontLabel,
+    required this.pageStyleLabel,
+    this.whatsappSubtitle,
     required this.signingOut,
   });
 
   final String email;
   final String aboutYou;
+  final String planBadge;
   final bool spaceGridView;
   final MainSpaceSort spaceSort;
   final bool allowSpaceAdds;
@@ -46,8 +53,14 @@ class ProfileSettingsViewModel {
   final bool autoZoom;
   final bool elementSheet;
   final bool checklistProgress;
+  final bool showPinnedPages;
   final bool autoApproveAi;
+  final bool aiAutoTranscribe;
   final String themeMode;
+  final String paletteLabel;
+  final String fontLabel;
+  final String pageStyleLabel;
+  final String? whatsappSubtitle;
   final bool signingOut;
 }
 
@@ -66,12 +79,20 @@ class ProfileSettingsActions {
     required this.onToggleShowPresence,
     required this.onTogglePersonalization,
     required this.onCycleAiAccess,
-    required this.onCycleThemeMode,
+    required this.onOpenTheme,
+    required this.onOpenPalette,
+    required this.onOpenFont,
+    required this.onOpenPageStyle,
     required this.onToggleAutoZoom,
     required this.onToggleElementSheet,
     required this.onToggleChecklistProgress,
+    required this.onToggleShowPinnedPages,
+    required this.onOpenMemory,
     required this.onToggleAutoApproveAi,
-    required this.onShowNotice,
+    required this.onToggleAiAutoTranscribe,
+    required this.onOpenBackup,
+    required this.onOpenFeedback,
+    required this.onOpenAbout,
   });
 
   final VoidCallback onEditProfile;
@@ -86,12 +107,20 @@ class ProfileSettingsActions {
   final ValueChanged<bool> onToggleShowPresence;
   final ValueChanged<bool> onTogglePersonalization;
   final VoidCallback onCycleAiAccess;
-  final VoidCallback onCycleThemeMode;
+  final VoidCallback onOpenTheme;
+  final VoidCallback onOpenPalette;
+  final VoidCallback onOpenFont;
+  final VoidCallback onOpenPageStyle;
   final ValueChanged<bool> onToggleAutoZoom;
   final ValueChanged<bool> onToggleElementSheet;
   final ValueChanged<bool> onToggleChecklistProgress;
+  final ValueChanged<bool> onToggleShowPinnedPages;
+  final VoidCallback onOpenMemory;
   final ValueChanged<bool> onToggleAutoApproveAi;
-  final ValueChanged<String> onShowNotice;
+  final ValueChanged<bool> onToggleAiAutoTranscribe;
+  final VoidCallback onOpenBackup;
+  final VoidCallback onOpenFeedback;
+  final VoidCallback onOpenAbout;
 }
 
 /// Single row inside an inset settings group.
@@ -108,7 +137,7 @@ class ProfileSettingsItemData {
     this.switchValue,
     this.onToggle,
     this.onTap,
-    this.flutterPath,
+    this.routePath,
     this.isDestructive = false,
   });
 
@@ -123,7 +152,7 @@ class ProfileSettingsItemData {
   final bool? switchValue;
   final ValueChanged<bool>? onToggle;
   final VoidCallback? onTap;
-  final String? flutterPath;
+  final String? routePath;
   final bool isDestructive;
 
   bool matches(String lowerQuery, String lowerCaption) {
@@ -154,7 +183,7 @@ String _aiAccessSubtitle(String value) => switch (value) {
   _ => 'Ask before using your profile or memory',
 };
 
-/// Builds all 9 searchable groups matching `../eduma`'s Profile & Settings tabs.
+/// Builds all searchable groups matching `../eduma`'s Profile & Settings tabs.
 List<ProfileSettingsGroupData> buildProfileSettingsGroups({
   required ProfileSettingsViewModel model,
   required ProfileSettingsActions actions,
@@ -167,9 +196,16 @@ List<ProfileSettingsGroupData> buildProfileSettingsGroups({
         ProfileSettingsItemData(
           icon: EdumaIcons.crown,
           title: 'Plan & Billing',
-          badgeLabel: 'Free',
+          badgeLabel: model.planBadge,
           keywords: const ['plan', 'billing', 'pro', 'subscription', 'upgrade'],
-          onTap: () => actions.onShowNotice('Manage billing and plans inside the Eduma app.'),
+          routePath: '/premium',
+        ),
+        ProfileSettingsItemData(
+          icon: EdumaIcons.flash,
+          title: 'Study activity',
+          subtitle: 'Reading history, streak minutes, and 30-day heatmap',
+          keywords: const ['stats', 'activity', 'heatmap', 'analytics'],
+          routePath: '/activity',
         ),
         ProfileSettingsItemData(
           icon: EdumaIcons.userEdit,
@@ -268,28 +304,28 @@ List<ProfileSettingsGroupData> buildProfileSettingsGroups({
           title: 'Theme',
           valueLabel: model.themeMode,
           keywords: const ['dark', 'light', 'theme', 'mode', 'appearance'],
-          onTap: actions.onCycleThemeMode,
+          onTap: actions.onOpenTheme,
         ),
         ProfileSettingsItemData(
           icon: EdumaIcons.colorfilter,
           title: 'Color theme',
-          valueLabel: 'Eduma',
+          valueLabel: model.paletteLabel,
           keywords: const ['palette', 'color', 'indigo', 'accent'],
-          onTap: () => actions.onShowNotice('Using default Eduma indigo palette.'),
+          onTap: actions.onOpenPalette,
         ),
         ProfileSettingsItemData(
           icon: EdumaIcons.text,
           title: 'Font',
-          valueLabel: 'Raleway',
+          valueLabel: model.fontLabel,
           keywords: const ['font', 'typography', 'raleway'],
-          onTap: () => actions.onShowNotice('Web typography uses Raleway.'),
+          onTap: actions.onOpenFont,
         ),
         ProfileSettingsItemData(
           icon: EdumaIcons.note2,
           title: 'Default page style',
-          valueLabel: 'Plain',
+          valueLabel: model.pageStyleLabel,
           keywords: const ['page', 'grid', 'lined', 'blank', 'paper'],
-          onTap: () => actions.onShowNotice('Default canvas paper style is Plain.'),
+          onTap: actions.onOpenPageStyle,
         ),
       ],
     ),
@@ -312,6 +348,14 @@ List<ProfileSettingsGroupData> buildProfileSettingsGroups({
           valueLabel: model.spaceSort.label,
           keywords: const ['sort', 'order', 'recent', 'alphabetical', 'home'],
           onTap: actions.onCycleSort,
+        ),
+        ProfileSettingsItemData(
+          icon: EdumaIcons.pin,
+          title: 'Pinned pages on Home',
+          subtitle: 'Show pinned pages strip alongside your spaces',
+          keywords: const ['pinned', 'pages', 'home'],
+          switchValue: model.showPinnedPages,
+          onToggle: actions.onToggleShowPinnedPages,
         ),
         ProfileSettingsItemData(
           icon: EdumaIcons.searchZoomIn,
@@ -346,10 +390,9 @@ List<ProfileSettingsGroupData> buildProfileSettingsGroups({
         ProfileSettingsItemData(
           icon: EdumaIcons.whatsapp,
           title: 'WhatsApp',
-          subtitle: 'Not linked · Send files to Eduma from WhatsApp',
+          subtitle: model.whatsappSubtitle ?? 'Link your WhatsApp number to send study files into spaces',
           keywords: const ['whatsapp', 'bot', 'link', 'phone'],
-          onTap: () =>
-              actions.onShowNotice('Link your WhatsApp number in the mobile app to send study files directly.'),
+          routePath: '/whatsapp',
         ),
       ],
     ),
@@ -360,17 +403,16 @@ List<ProfileSettingsGroupData> buildProfileSettingsGroups({
         ProfileSettingsItemData(
           icon: EdumaIcons.messages2,
           title: 'AI chats',
-          subtitle: 'Saved assistant conversations',
+          subtitle: 'Saved assistant conversations and study sets',
           keywords: const ['ai', 'assistant', 'chats', 'history'],
-          flutterPath: '/assistantHistory',
-          onTap: () => actions.onShowNotice('AI chat history opens in the full Eduma workspace.'),
+          routePath: '/assistantHistory',
         ),
         ProfileSettingsItemData(
           icon: EdumaIcons.archiveBook,
           title: 'Personal memory',
-          subtitle: 'What Eduma remembers about you',
+          subtitle: 'View and edit what Eduma remembers about you',
           keywords: const ['memory', 'ai', 'facts', 'context'],
-          onTap: () => actions.onShowNotice('Manage personal memory facts in the Eduma app.'),
+          onTap: actions.onOpenMemory,
         ),
         ProfileSettingsItemData(
           icon: EdumaIcons.tickSquare,
@@ -383,11 +425,10 @@ List<ProfileSettingsGroupData> buildProfileSettingsGroups({
         ProfileSettingsItemData(
           icon: EdumaIcons.microphone2,
           title: 'Transcribe voice memos automatically',
-          subtitle: 'Included with paid plans',
-          badgeLabel: 'Upgrade',
-          badgeIcon: EdumaIcons.lock1,
+          subtitle: 'Convert voice recordings on study pages into text',
           keywords: const ['voice', 'audio', 'transcribe', 'ai', 'memo'],
-          onTap: () => actions.onShowNotice('Automatic voice transcription requires an upgraded Eduma plan.'),
+          switchValue: model.aiAutoTranscribe,
+          onToggle: actions.onToggleAiAutoTranscribe,
         ),
       ],
     ),
@@ -398,9 +439,16 @@ List<ProfileSettingsGroupData> buildProfileSettingsGroups({
         ProfileSettingsItemData(
           icon: EdumaIcons.lampCharge,
           title: 'Labs',
-          subtitle: 'Experimental features and preview options',
+          subtitle: 'Experimental preview flags and motion controls',
           keywords: const ['labs', 'beta', 'experimental', 'blur', 'animations'],
-          onTap: () => actions.onShowNotice('All stable web experiments are enabled.'),
+          routePath: '/labs',
+        ),
+        ProfileSettingsItemData(
+          icon: EdumaIcons.download,
+          title: 'Backup & export',
+          subtitle: 'Download a JSON copy of your profile and preferences',
+          keywords: const ['backup', 'export', 'json', 'download'],
+          onTap: actions.onOpenBackup,
         ),
       ],
     ),
@@ -413,19 +461,19 @@ List<ProfileSettingsGroupData> buildProfileSettingsGroups({
           title: 'About Eduma',
           mutedValueLabel: 'Web',
           keywords: const ['about', 'version', 'eduma'],
-          onTap: () => actions.onShowNotice('Eduma Web · Collaborative study spaces and AI learning.'),
+          onTap: actions.onOpenAbout,
         ),
         ProfileSettingsItemData(
           icon: EdumaIcons.messageQuestion,
           title: 'Help & Feedback',
           keywords: const ['help', 'support', 'feedback', 'contact'],
-          onTap: () => actions.onShowNotice('Need assistance? Reach support at support@eduma.app.'),
+          onTap: actions.onOpenFeedback,
         ),
         ProfileSettingsItemData(
           icon: EdumaIcons.document,
           title: 'Terms & Privacy Policy',
-          keywords: const ['terms', 'privacy', 'legal', 'policy'],
-          onTap: () => actions.onShowNotice('View Terms of Service and Privacy Policy at eduma.app/legal.'),
+          keywords: const ['terms', 'privacy', 'legal', 'policy', 'refund'],
+          routePath: '/legalDocument?id=terms',
         ),
       ],
     ),
@@ -489,14 +537,8 @@ Component _settingsTile(ProfileSettingsItemData item) {
       children,
     );
   }
-  if (item.flutterPath case final path?) {
-    if (path == '/assistantHistory') {
-      return edumaLink(to: path, classes: cls, children: children);
-    }
-    final handoffHref = mainHomeFlutterPath(path);
-    if (handoffHref != null) {
-      return a(href: handoffHref, classes: cls, children);
-    }
+  if (item.routePath case final path?) {
+    return edumaLink(to: path, classes: cls, children: children);
   }
   return button(
     classes: cls,

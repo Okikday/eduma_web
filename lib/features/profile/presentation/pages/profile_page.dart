@@ -1,23 +1,30 @@
 import 'dart:async';
+import 'dart:js_interop';
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
+import 'package:web/web.dart' as web;
 
+import '../../../../core/data/app_prefs_sync.dart';
 import '../../../../core/data/eduma_memory_cache.dart';
 import '../../../../core/presentation/desktop_scaffolds.dart';
 import '../../../../core/presentation/eduma_confirm_dialog.dart';
 import '../../../../core/presentation/eduma_icons.dart';
+import '../../../../core/presentation/eduma_toast.dart';
 import '../../../../core/presentation/theme_controller.dart';
 import '../../../auth/logic/auth_actions.dart';
 import '../../../main/data/main_preferences.dart';
 import '../../../main/data/main_space.dart';
 import '../../../main/logic/main_actions.dart';
 import '../../../main/presentation/widgets/app_tab_shell.dart';
-import '../../../main/presentation/widgets/main_home_notices.dart';
+import '../../../onboarding/presentation/widgets/about_you_dialog.dart';
 import '../../logic/profile_actions.dart';
 import '../widgets/profile_account_dialogs.dart';
+import '../widgets/profile_appearance_dialogs.dart';
+import '../widgets/profile_backup_dialog.dart';
 import '../widgets/profile_edit_dialog.dart';
 import '../widgets/profile_hero_widgets.dart';
+import '../widgets/profile_memory_dialog.dart';
 import '../widgets/profile_password_dialog.dart';
 import '../widgets/profile_settings_groups.dart';
 
@@ -31,6 +38,8 @@ class ProfilePage extends StatefulComponent {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  static const _avatarInputId = 'eduma-profile-avatar-file';
+
   EdumaSession? _session = AuthActions.currentSession;
   bool _loadingSession = AuthActions.currentSession == null;
   String? _sessionError;
@@ -42,26 +51,39 @@ class _ProfilePageState extends State<ProfilePage> {
   String _searchQuery = '';
   bool _verifyDismissed = false;
 
-  // Interactive preferences mirrored from user session + local app toggles.
   bool _allowSpaceAdds = true;
   bool _showPresence = true;
   bool _personalization = true;
   String _aiAccess = 'ask';
-  bool _autoZoom = true;
-  bool _elementSheet = true;
-  bool _checklistProgress = true;
-  bool _autoApproveAi = false;
+
+  bool _autoZoom = AppPrefsSync.instance.autoZoom;
+  bool _elementSheet = AppPrefsSync.instance.elementSheet;
+  bool _checklistProgress = AppPrefsSync.instance.checklistProgress;
+  bool _showPinnedPages = AppPrefsSync.instance.showPinnedPages;
+  bool _autoApproveAi = AppPrefsSync.instance.aiAutoApprove;
+  bool _aiAutoTranscribe = AppPrefsSync.instance.aiAutoTranscribe;
+
   String _themeMode = EdumaThemeController.currentModeLabel();
+  EdumaThemePalette _palette = EdumaThemeController.currentPalette();
+  EdumaAppFont _font = EdumaThemeController.currentFont();
+  String _pageStyleSummary = AppPrefsSync.instance.pageStyleSummary;
 
   bool _editOpen = false;
   bool _aboutYouOpen = false;
   bool _passwordOpen = false;
+  bool _themeDialogOpen = false;
+  bool _paletteDialogOpen = false;
+  bool _fontDialogOpen = false;
+  bool _pageStyleDialogOpen = false;
+  bool _memoryDialogOpen = false;
+  bool _backupDialogOpen = false;
+  bool _feedbackDialogOpen = false;
+  bool _aboutDialogOpen = false;
   bool _deleteAccountOpen = false;
   bool _confirmSignOutOpen = false;
   bool _confirmSignOutAllOpen = false;
   bool _signingOut = false;
-  String? _notice;
-  bool _noticeIsError = false;
+  bool _uploadingAvatar = false;
 
   @override
   void initState() {
@@ -95,6 +117,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ProfileActions.loadStats(),
         MainActions.loadPreferences(),
         ProfileActions.refreshMe().catchError((_) => null),
+        AppPrefsSync.instance.pullRemote().then((_) => null).catchError((_) => null),
       ]);
       if (!mounted) return;
       final freshUser = results[2] as Map<String, dynamic>?;
@@ -103,6 +126,7 @@ class _ProfilePageState extends State<ProfilePage> {
       setState(() {
         _stats = stats;
         _prefs = results[1] as MainUserPreferences;
+        _syncAppPrefs();
         if (freshUser != null) {
           _session = EdumaSession(
             user: freshUser,
@@ -120,11 +144,22 @@ class _ProfilePageState extends State<ProfilePage> {
       setState(() => _sessionError = 'Could not load your profile right now.');
     } finally {
       if (mounted) {
-        setState(() {
-          _loadingSession = false;
-        });
+        setState(() => _loadingSession = false);
       }
     }
+  }
+
+  void _syncAppPrefs() {
+    _autoZoom = AppPrefsSync.instance.autoZoom;
+    _elementSheet = AppPrefsSync.instance.elementSheet;
+    _checklistProgress = AppPrefsSync.instance.checklistProgress;
+    _showPinnedPages = AppPrefsSync.instance.showPinnedPages;
+    _autoApproveAi = AppPrefsSync.instance.aiAutoApprove;
+    _aiAutoTranscribe = AppPrefsSync.instance.aiAutoTranscribe;
+    _themeMode = EdumaThemeController.currentModeLabel();
+    _palette = EdumaThemeController.currentPalette();
+    _font = EdumaThemeController.currentFont();
+    _pageStyleSummary = AppPrefsSync.instance.pageStyleSummary;
   }
 
   void _syncPrivacyFromUser(Map<String, dynamic> user) {
@@ -136,10 +171,49 @@ class _ProfilePageState extends State<ProfilePage> {
     _aiAccess = (rawAccess == 'auto' || rawAccess == 'denied') ? rawAccess : 'ask';
   }
 
-  void _showNotice(String message, {bool isError = false}) {
-    setState(() {
-      _notice = message;
-      _noticeIsError = isError;
+  void _pickAvatar() {
+    if (_uploadingAvatar) return;
+    final el = web.document.getElementById(_avatarInputId);
+    if (el != null && el.isA<web.HTMLInputElement>()) {
+      (el as web.HTMLInputElement).click();
+    }
+  }
+
+  void _onAvatarFileSelected(web.Event event) {
+    final target = event.target;
+    if (target == null || !target.isA<web.HTMLInputElement>()) return;
+    final inputEl = target as web.HTMLInputElement;
+    final files = inputEl.files;
+    if (files == null || files.length == 0) return;
+    final file = files.item(0);
+    if (file == null) return;
+    final filename = file.name;
+    final contentType = file.type.isNotEmpty ? file.type : 'image/png';
+    setState(() => _uploadingAvatar = true);
+    file.arrayBuffer().toDart.then((buffer) async {
+      try {
+        final updated = await ProfileActions.uploadAvatar(
+          bytes: buffer.toDart.asUint8List(),
+          filename: filename,
+          contentType: contentType,
+        );
+        if (!mounted) return;
+        final current = _session;
+        if (current != null) {
+          setState(() {
+            _session = EdumaSession(
+              user: updated,
+              accessToken: current.accessToken,
+              refreshToken: current.refreshToken,
+            );
+          });
+        }
+        EdumaToast.success('Profile photo updated.');
+      } catch (_) {
+        if (mounted) EdumaToast.error('Could not upload photo right now.');
+      } finally {
+        if (mounted) setState(() => _uploadingAvatar = false);
+      }
     });
   }
 
@@ -186,11 +260,15 @@ class _ProfilePageState extends State<ProfilePage> {
         _personalization = prevPers;
         _aiAccess = prevAi;
       });
-      _showNotice('Could not update privacy preference.', isError: true);
+      EdumaToast.error('Could not update privacy preference.');
     }
   }
 
-  // Both sign-outs confirm first, like `ProfileActions` in ../eduma.
+  Future<void> _toggleBoolPref(String key, bool value, VoidCallback applyLocal) async {
+    applyLocal();
+    await AppPrefsSync.instance.setBool(key, value);
+  }
+
   void _signOut() {
     if (_signingOut) return;
     setState(() => _confirmSignOutOpen = true);
@@ -224,9 +302,11 @@ class _ProfilePageState extends State<ProfilePage> {
       if (fieldText.isNotEmpty) fieldText,
       if (instText.isNotEmpty) instText,
     ];
+    final planName = '${user['plan'] ?? user['subscriptionPlan'] ?? 'Free'}'.trim();
     final model = ProfileSettingsViewModel(
       email: email,
       aboutYou: aboutParts.join(' · '),
+      planBadge: planName.isEmpty ? 'Free' : planName,
       spaceGridView: _prefs.spaceGridView,
       spaceSort: _prefs.spaceSort,
       allowSpaceAdds: _allowSpaceAdds,
@@ -236,8 +316,13 @@ class _ProfilePageState extends State<ProfilePage> {
       autoZoom: _autoZoom,
       elementSheet: _elementSheet,
       checklistProgress: _checklistProgress,
+      showPinnedPages: _showPinnedPages,
       autoApproveAi: _autoApproveAi,
+      aiAutoTranscribe: _aiAutoTranscribe,
       themeMode: _themeMode,
+      paletteLabel: _palette.label.replaceFirst('Default · ', ''),
+      fontLabel: _font.label,
+      pageStyleLabel: _pageStyleSummary,
       signingOut: _signingOut,
     );
     final actions = ProfileSettingsActions(
@@ -257,17 +342,32 @@ class _ProfilePageState extends State<ProfilePage> {
         final next = order[(order.indexOf(_aiAccess) + 1) % order.length];
         unawaited(_updatePrivacy(aiAccess: next));
       },
-      onCycleThemeMode: () {
-        final next = EdumaThemeController.cycleMode(_themeMode);
-        EdumaThemeController.applyMode(next);
-        setState(() => _themeMode = next);
-        _showNotice('Theme switched to $next.');
-      },
-      onToggleAutoZoom: (val) => setState(() => _autoZoom = val),
-      onToggleElementSheet: (val) => setState(() => _elementSheet = val),
-      onToggleChecklistProgress: (val) => setState(() => _checklistProgress = val),
-      onToggleAutoApproveAi: (val) => setState(() => _autoApproveAi = val),
-      onShowNotice: (msg) => _showNotice(msg),
+      onOpenTheme: () => setState(() => _themeDialogOpen = true),
+      onOpenPalette: () => setState(() => _paletteDialogOpen = true),
+      onOpenFont: () => setState(() => _fontDialogOpen = true),
+      onOpenPageStyle: () => setState(() => _pageStyleDialogOpen = true),
+      onToggleAutoZoom: (val) => unawaited(
+        _toggleBoolPref(AppPrefsSync.autoZoomKey, val, () => setState(() => _autoZoom = val)),
+      ),
+      onToggleElementSheet: (val) => unawaited(
+        _toggleBoolPref(AppPrefsSync.elementSheetKey, val, () => setState(() => _elementSheet = val)),
+      ),
+      onToggleChecklistProgress: (val) => unawaited(
+        _toggleBoolPref(AppPrefsSync.checklistProgressKey, val, () => setState(() => _checklistProgress = val)),
+      ),
+      onToggleShowPinnedPages: (val) => unawaited(
+        _toggleBoolPref(AppPrefsSync.showPinnedPagesKey, val, () => setState(() => _showPinnedPages = val)),
+      ),
+      onOpenMemory: () => setState(() => _memoryDialogOpen = true),
+      onToggleAutoApproveAi: (val) => unawaited(
+        _toggleBoolPref(AppPrefsSync.aiAutoApproveKey, val, () => setState(() => _autoApproveAi = val)),
+      ),
+      onToggleAiAutoTranscribe: (val) => unawaited(
+        _toggleBoolPref(AppPrefsSync.aiAutoTranscribeKey, val, () => setState(() => _aiAutoTranscribe = val)),
+      ),
+      onOpenBackup: () => setState(() => _backupDialogOpen = true),
+      onOpenFeedback: () => setState(() => _feedbackDialogOpen = true),
+      onOpenAbout: () => setState(() => _aboutDialogOpen = true),
     );
     return buildProfileSettingsGroups(model: model, actions: actions);
   }
@@ -345,7 +445,12 @@ class _ProfilePageState extends State<ProfilePage> {
     );
 
     return div(classes: 'eduma-profile-root', [
-      // Desktop split (`>= 1024px`)
+      input(
+        id: _avatarInputId,
+        type: InputType.file,
+        attributes: {'accept': 'image/*', 'style': 'display:none'},
+        events: {'change': _onAvatarFileSelected},
+      ),
       div(classes: 'eduma-profile__desktop-only', [
         desktopSplitScaffold(
           classes: 'eduma-profile-split',
@@ -354,7 +459,7 @@ class _ProfilePageState extends State<ProfilePage> {
             session: session,
             stats: _stats,
             onEditProfile: () => setState(() => _editOpen = true),
-            onPhotoAction: () => _showNotice('Avatar upload opens in the mobile & desktop Eduma app.'),
+            onPhotoAction: _pickAvatar,
             onSignOut: _signOut,
           ),
           body: div(classes: 'eduma-profile-panel', [
@@ -365,14 +470,11 @@ class _ProfilePageState extends State<ProfilePage> {
               ]),
             ]),
             div(classes: 'eduma-profile-panel__scroll', [
-              if (_notice case final msg?)
-                div(classes: 'eduma-profile-panel__notice', [mainHomeNotice(msg, isError: _noticeIsError)]),
               ...groupsContent,
             ]),
           ]),
         ),
       ]),
-      // Mobile adaptive view (`< 1024px`)
       div(classes: 'eduma-profile__mobile-only', [
         pureAppBar(
           title: 'Profile & Settings',
@@ -380,12 +482,11 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         div(classes: 'eduma-profile-mobile__sticky-tabs', [tabBar]),
         div(classes: 'eduma-profile-mobile__body', [
-          if (_notice case final msg?) mainHomeNotice(msg, isError: _noticeIsError),
           if (!(_searching && _searchQuery.trim().isNotEmpty) && _activeTab == .profile) ...[
             profileMobileHeaderCard(
               session: session,
               onEditProfile: () => setState(() => _editOpen = true),
-              onPhotoAction: () => _showNotice('Avatar upload opens in the mobile & desktop Eduma app.'),
+              onPhotoAction: _pickAvatar,
             ),
             profileStatsRow(_stats),
           ],
@@ -397,41 +498,79 @@ class _ProfilePageState extends State<ProfilePage> {
         currentName: session.name,
         currentUsername: username,
         email: email,
+        onPhotoAction: _pickAvatar,
         onClose: () => setState(() => _editOpen = false),
-        onSaved: (updated) => setState(() {
-          _session = EdumaSession(
-            user: updated,
-            accessToken: session.accessToken,
-            refreshToken: session.refreshToken,
-          );
-          _syncPrivacyFromUser(updated);
-          _notice = 'Profile updated.';
-          _noticeIsError = false;
-        }),
+        onSaved: (updated) {
+          setState(() {
+            _session = EdumaSession(
+              user: updated,
+              accessToken: session.accessToken,
+              refreshToken: session.refreshToken,
+            );
+            _syncPrivacyFromUser(updated);
+          });
+          EdumaToast.success('Profile updated.');
+        },
       ),
       ProfilePasswordDialog(
         open: _passwordOpen,
         email: email,
         onClose: () => setState(() => _passwordOpen = false),
-        onChanged: (freshSession) => setState(() {
-          _session = freshSession;
-          _notice = 'Password updated and session refreshed.';
-          _noticeIsError = false;
-        }),
+        onChanged: (freshSession) {
+          setState(() => _session = freshSession);
+          EdumaToast.success('Password updated and session refreshed.');
+        },
       ),
-      ProfileAboutYouDialog(
-        open: _aboutYouOpen,
-        user: session.user,
-        onClose: () => setState(() => _aboutYouOpen = false),
-        onSaved: (updated) => setState(() {
-          _session = EdumaSession(
-            user: updated,
-            accessToken: session.accessToken,
-            refreshToken: session.refreshToken,
-          );
-          _notice = 'Academic profile updated.';
-          _noticeIsError = false;
-        }),
+      if (_aboutYouOpen)
+        AboutYouDialog(
+          onClose: () => setState(() => _aboutYouOpen = false),
+          onSaved: (_) {
+            final fresh = AuthActions.currentSession;
+            if (fresh != null && mounted) {
+              setState(() => _session = fresh);
+            }
+          },
+        ),
+      ProfileThemeDialog(
+        open: _themeDialogOpen,
+        currentModeLabel: _themeMode,
+        onSelectMode: (mode) => setState(() => _themeMode = mode),
+        onClose: () => setState(() => _themeDialogOpen = false),
+      ),
+      ProfilePaletteDialog(
+        open: _paletteDialogOpen,
+        currentPalette: _palette,
+        onSelectPalette: (pal) => setState(() => _palette = pal),
+        onClose: () => setState(() => _paletteDialogOpen = false),
+      ),
+      ProfileFontDialog(
+        open: _fontDialogOpen,
+        currentFont: _font,
+        onSelectFont: (selectedFont) => setState(() => _font = selectedFont),
+        onClose: () => setState(() => _fontDialogOpen = false),
+      ),
+      ProfilePageStyleDialog(
+        open: _pageStyleDialogOpen,
+        onSaved: () => setState(() => _pageStyleSummary = AppPrefsSync.instance.pageStyleSummary),
+        onClose: () => setState(() => _pageStyleDialogOpen = false),
+      ),
+      ProfileMemoryDialog(
+        open: _memoryDialogOpen,
+        onClose: () => setState(() => _memoryDialogOpen = false),
+      ),
+      ProfileBackupDialog(
+        open: _backupDialogOpen,
+        session: session,
+        stats: _stats,
+        onClose: () => setState(() => _backupDialogOpen = false),
+      ),
+      ProfileFeedbackDialog(
+        open: _feedbackDialogOpen,
+        onClose: () => setState(() => _feedbackDialogOpen = false),
+      ),
+      ProfileAboutDialog(
+        open: _aboutDialogOpen,
+        onClose: () => setState(() => _aboutDialogOpen = false),
       ),
       EdumaConfirmDialog(
         id: 'eduma-sign-out-dialog',

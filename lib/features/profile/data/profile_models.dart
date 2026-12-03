@@ -109,3 +109,65 @@ abstract final class ChangePasswordLogic {
     required String confirm,
   }) => tokenFrom(codeInput) != null && password.length >= minLength && password == confirm;
 }
+
+enum ProfileMemoryCategory {
+  studyPreference('study_preference', 'Study preference'),
+  courseContext('course_context', 'Course context'),
+  goal('goal', 'Goal'),
+  personalFact('personal_fact', 'Personal fact');
+
+  const ProfileMemoryCategory(this.wireName, this.label);
+
+  final String wireName;
+  final String label;
+
+  static ProfileMemoryCategory fromWire(String? raw) {
+    final norm = (raw ?? '').trim().toLowerCase();
+    for (final cat in values) {
+      if (cat.wireName == norm) return cat;
+    }
+    return personalFact;
+  }
+}
+
+class ProfileMemoryItem {
+  const ProfileMemoryItem({
+    required this.id,
+    required this.category,
+    required this.title,
+    required this.content,
+    this.pinned = false,
+  });
+
+  final String id;
+  final ProfileMemoryCategory category;
+  final String title;
+  final String content;
+  final bool pinned;
+
+  ProfileMemoryItem copyWith({
+    String? title,
+    String? content,
+    bool? pinned,
+  }) => ProfileMemoryItem(
+    id: id,
+    category: category,
+    title: title ?? this.title,
+    content: content ?? this.content,
+    pinned: pinned ?? this.pinned,
+  );
+
+  static ProfileMemoryItem? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final id = '${raw['_id'] ?? raw['id'] ?? ''}'.trim();
+    if (id.isEmpty) return null;
+    return ProfileMemoryItem(
+      id: id,
+      category: ProfileMemoryCategory.fromWire(raw['category']?.toString()),
+      title: '${raw['title'] ?? ''}'.trim(),
+      content: '${raw['content'] ?? ''}'.trim(),
+      pinned: raw['pinned'] == true,
+    );
+  }
+}
+
