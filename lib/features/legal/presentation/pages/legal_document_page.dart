@@ -5,6 +5,7 @@ import 'package:http/browser_client.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import '../../../../core/presentation/eduma_link.dart';
 import '../../../../core/presentation/eduma_rich_text.dart';
 import '../../../auth/data/auth_api.dart';
 
@@ -25,8 +26,17 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
   String? _error;
   bool _loading = true;
 
-  String get _kind => component.documentId == 'privacy' ? 'privacy' : 'terms';
-  String get _title => _kind == 'privacy' ? 'Privacy Policy' : 'Terms of Service';
+  String get _kind => switch (component.documentId.trim().toLowerCase()) {
+    'privacy' => 'privacy',
+    'refund' => 'refund',
+    _ => 'terms',
+  };
+
+  String get _title => switch (_kind) {
+    'privacy' => 'Privacy Policy',
+    'refund' => 'Refund Policy',
+    _ => 'Terms of Service',
+  };
 
   @override
   void initState() {
@@ -89,7 +99,11 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
     }
 
     try {
-      final filename = _kind == 'privacy' ? 'privacy_policy.md' : 'terms_of_service.md';
+      final filename = switch (_kind) {
+        'privacy' => 'privacy_policy.md',
+        'refund' => 'refund_policy.md',
+        _ => 'terms_of_service.md',
+      };
       final response = await _client.get(Uri.base.resolve('/assets/legal/$filename'));
       if (response.statusCode != 200 || response.body.trim().isEmpty) {
         throw const FormatException('Bundled legal document could not be loaded.');
@@ -120,7 +134,12 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
           strong([.text('Eduma')]),
         ],
       ),
-      a(href: '/sign-in', classes: 'legal-document__back', [.text('Back to sign in')]),
+      button(
+        type: ButtonType.button,
+        classes: 'legal-document__back',
+        onClick: () => edumaBack(context, fallbackHref: '/sign-in'),
+        [.text('Back')],
+      ),
     ]),
     article(classes: 'legal-document__content', [
       h1([.text(_title)]),

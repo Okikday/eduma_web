@@ -7,6 +7,14 @@
 }
 
 @font-face {
+  font-family: "Raleway";
+  src: url("../assets/fonts/Raleway-Italic-Variable.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "eduma-huge-stroke";
   src: url("../assets/fonts/icons/hugeicons-stroke.woff2") format("woff2");
   font-style: normal;
@@ -37,11 +45,14 @@
   --eduma-secondary: #4a4d57;
   --eduma-deep-blue: #14143e;
   --eduma-bg: #efeef4;
+  --eduma-bg-rgb: 239 238 244;
   --eduma-surface: #ffffff;
+  --eduma-surface-rgb: 255 255 255;
   --eduma-surface-elevated: #ffffff;
   --eduma-card: #e5e4ec;
   --eduma-text: #141522;
   --eduma-ink: #141522;
+  --eduma-ink-rgb: 16 24 40;
   --eduma-ink-soft: #454957;
   --eduma-text-secondary: #454957;
   --eduma-text-muted: #666b7a;
@@ -69,6 +80,18 @@
   --eduma-gold: #e2a90f;
   --eduma-font: "Raleway", sans-serif;
 
+  /* Semantic glass & surface tokens for light/dark parity. */
+  --eduma-header-glass: rgb(var(--eduma-bg-rgb) / 86%);
+  --eduma-surface-glass: rgb(var(--eduma-surface-rgb) / 92%);
+  --eduma-pill-glass: rgb(var(--eduma-surface-rgb) / 88%);
+  --eduma-segmented-bg: color-mix(in srgb, var(--eduma-card) 75%, transparent);
+  --eduma-pinned-bg: linear-gradient(180deg, rgb(var(--eduma-surface-rgb) / 70%) 0%, rgb(var(--eduma-surface-rgb) / 35%) 100%);
+  --eduma-disabled-bg: rgb(var(--eduma-ink-rgb) / 10%);
+  --eduma-disabled-fg: rgb(var(--eduma-ink-rgb) / 38%);
+  --eduma-hover-wash: rgb(var(--eduma-ink-rgb) / 4%);
+  --eduma-skeleton-bg: #e7e5ee;
+  --eduma-skeleton-shine: #f4f3f9;
+
   /* Categorical accents (never used for actions or validation state). */
   --eduma-accent-violet: #7c3aed;
   --eduma-accent-sky: #0284c7;
@@ -91,23 +114,73 @@
   --eduma-shadow-sm: var(--eduma-card-shadow);
   --eduma-shadow-md: var(--eduma-card-shadow-raised);
 
-  /* Blur & barrier tokens matching AppBarrier, AppGlassSurface & AppSheetGlass in ../eduma.
-     The source turns blur off on web (AppBlur), so the barrier is a slightly deeper
-     dim with no page blur, and popup glass is near-opaque. */
   --eduma-barrier-bg: rgb(0 0 0 / 24%);
   --eduma-barrier-blur: none;
-  --eduma-glass-dialog-bg: rgb(239 238 244 / 97%);
+  --eduma-glass-dialog-bg: rgb(var(--eduma-bg-rgb) / 97%);
   --eduma-glass-dialog-blur: none;
   --eduma-glass-dialog-border: 0.5px solid rgb(16 24 40 / 8%);
   --eduma-glass-dialog-shadow: 0 12px 32px rgb(0 0 0 / 18%);
   --eduma-grabber: rgb(16 24 40 / 18%);
   --eduma-glass-sheet-blur: blur(4px);
 
-  font-family: "Raleway", sans-serif;
+  font-family: var(--eduma-font);
   color: var(--eduma-text);
   background: var(--eduma-bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+}
+
+/* ── Light Palettes (`AppThemePalette`) ─────────────────────────────────── */
+:root[data-palette="pink"] {
+  --eduma-primary: #c2185b;
+  --eduma-primary-hover: #ad1457;
+  --eduma-primary-soft: rgb(194 24 91 / 11%);
+  --eduma-primary-focus: rgb(194 24 91 / 28%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #c2185b 0%, #e91e63 100%);
+  --eduma-bg: #ebebeb;
+  --eduma-bg-rgb: 235 235 235;
+  --eduma-surface: #fffdff;
+  --eduma-surface-rgb: 255 253 255;
+  --eduma-card: #f9edf3;
+}
+
+:root[data-palette="monochrome"] {
+  --eduma-primary: #343434;
+  --eduma-primary-hover: #1f1f1f;
+  --eduma-primary-soft: rgb(52 52 52 / 10%);
+  --eduma-primary-focus: rgb(52 52 52 / 26%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #343434 0%, #525252 100%);
+  --eduma-bg: #ebebeb;
+  --eduma-bg-rgb: 235 235 235;
+  --eduma-surface: #ffffff;
+  --eduma-surface-rgb: 255 255 255;
+  --eduma-card: #e8e8e8;
+}
+
+:root[data-palette="ocean"] {
+  --eduma-primary: #006c72;
+  --eduma-primary-hover: #00575c;
+  --eduma-primary-soft: rgb(0 108 114 / 11%);
+  --eduma-primary-focus: rgb(0 108 114 / 28%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #006c72 0%, #0284c7 100%);
+  --eduma-bg: #ebebeb;
+  --eduma-bg-rgb: 235 235 235;
+  --eduma-surface: #ffffff;
+  --eduma-surface-rgb: 255 255 255;
+  --eduma-card: #eaf3f5;
+}
+
+:root[data-palette="forest"] {
+  --eduma-primary: #287341;
+  --eduma-primary-hover: #1f5c33;
+  --eduma-primary-soft: rgb(40 115 65 / 11%);
+  --eduma-primary-focus: rgb(40 115 65 / 28%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #287341 0%, #16a34a 100%);
+  --eduma-bg: #ebebeb;
+  --eduma-bg-rgb: 235 235 235;
+  --eduma-surface: #ffffff;
+  --eduma-surface-rgb: 255 255 255;
+  --eduma-card: #ebf2e9;
 }
 
 :root[data-theme="dark"] {
@@ -115,11 +188,14 @@
   --eduma-primary: #5375f6;
   --eduma-primary-hover: #6c89ff;
   --eduma-bg: #131313;
+  --eduma-bg-rgb: 19 19 19;
   --eduma-surface: #1f1f22;
+  --eduma-surface-rgb: 31 31 34;
   --eduma-surface-elevated: #2b2b30;
   --eduma-card: #28282d;
   --eduma-text: #f7f8fa;
   --eduma-ink: #f7f8fa;
+  --eduma-ink-rgb: 247 248 250;
   --eduma-ink-soft: #d5d7e0;
   --eduma-text-secondary: #d5d7e0;
   --eduma-text-muted: #9e9fa8;
@@ -127,6 +203,7 @@
   --eduma-surface-alt: #242429;
   --eduma-surface-subtle: #242429;
   --eduma-primary-soft: rgb(83 117 246 / 18%);
+  --eduma-primary-focus: rgb(83 117 246 / 34%);
   --eduma-border: #3a3a40;
   --eduma-border-strong: rgb(255 255 255 / 20%);
   --eduma-border-subtle: #2e2e34;
@@ -134,12 +211,75 @@
   --eduma-divider: #2e2e34;
   --eduma-error: #ff4d4f;
   --eduma-danger: #ff4d4f;
+  --eduma-danger-soft: rgb(255 77 79 / 16%);
   --eduma-success: #52c41a;
+  --eduma-header-glass: rgb(var(--eduma-bg-rgb) / 86%);
+  --eduma-surface-glass: rgb(var(--eduma-surface-rgb) / 94%);
+  --eduma-pill-glass: rgb(var(--eduma-surface-rgb) / 90%);
+  --eduma-segmented-bg: color-mix(in srgb, var(--eduma-card) 85%, transparent);
+  --eduma-pinned-bg: linear-gradient(180deg, rgb(var(--eduma-surface-rgb) / 88%) 0%, rgb(var(--eduma-surface-rgb) / 52%) 100%);
+  --eduma-disabled-bg: rgb(255 255 255 / 10%);
+  --eduma-disabled-fg: rgb(255 255 255 / 38%);
+  --eduma-hover-wash: rgb(255 255 255 / 6%);
+  --eduma-skeleton-bg: #26262b;
+  --eduma-skeleton-shine: #323239;
   --eduma-barrier-bg: rgb(0 0 0 / 42%);
-  --eduma-glass-dialog-bg: rgb(19 19 19 / 97%);
+  --eduma-glass-dialog-bg: rgb(var(--eduma-bg-rgb) / 97%);
   --eduma-grabber: rgb(255 255 255 / 22%);
   --eduma-glass-dialog-border: 0.5px solid #2e2e34;
   --eduma-glass-dialog-shadow: 0 12px 32px rgb(0 0 0 / 30%);
+}
+
+:root[data-theme="dark"][data-palette="pink"] {
+  --eduma-primary: #f06292;
+  --eduma-primary-hover: #f48fb1;
+  --eduma-primary-soft: rgb(240 98 146 / 18%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #c2185b 0%, #f06292 100%);
+  --eduma-bg: #191419;
+  --eduma-bg-rgb: 25 20 25;
+  --eduma-surface: #211a21;
+  --eduma-surface-rgb: 33 26 33;
+  --eduma-surface-elevated: #2a2029;
+  --eduma-card: #30232d;
+}
+
+:root[data-theme="dark"][data-palette="monochrome"] {
+  --eduma-primary: #787880;
+  --eduma-primary-hover: #909098;
+  --eduma-primary-soft: rgb(140 140 148 / 20%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #3a3a3e 0%, #58585e 100%);
+  --eduma-bg: #141414;
+  --eduma-bg-rgb: 20 20 20;
+  --eduma-surface: #1e1e1e;
+  --eduma-surface-rgb: 30 30 30;
+  --eduma-surface-elevated: #2b2b2b;
+  --eduma-card: #303030;
+}
+
+:root[data-theme="dark"][data-palette="ocean"] {
+  --eduma-primary: #14969c;
+  --eduma-primary-hover: #1db0b7;
+  --eduma-primary-soft: rgb(20 150 156 / 20%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #006c72 0%, #14969c 100%);
+  --eduma-bg: #131a1d;
+  --eduma-bg-rgb: 19 26 29;
+  --eduma-surface: #1a2327;
+  --eduma-surface-rgb: 26 35 39;
+  --eduma-surface-elevated: #232e32;
+  --eduma-card: #273337;
+}
+
+:root[data-theme="dark"][data-palette="forest"] {
+  --eduma-primary: #459457;
+  --eduma-primary-hover: #53aa67;
+  --eduma-primary-soft: rgb(69 148 87 / 20%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #287341 0%, #459457 100%);
+  --eduma-bg: #151a16;
+  --eduma-bg-rgb: 21 26 22;
+  --eduma-surface: #1d251f;
+  --eduma-surface-rgb: 29 37 31;
+  --eduma-surface-elevated: #263129;
+  --eduma-card: #2a362d;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -148,11 +288,14 @@
     --eduma-primary: #5375f6;
     --eduma-primary-hover: #6c89ff;
     --eduma-bg: #131313;
+    --eduma-bg-rgb: 19 19 19;
     --eduma-surface: #1f1f22;
+    --eduma-surface-rgb: 31 31 34;
     --eduma-surface-elevated: #2b2b30;
     --eduma-card: #28282d;
     --eduma-text: #f7f8fa;
     --eduma-ink: #f7f8fa;
+    --eduma-ink-rgb: 247 248 250;
     --eduma-ink-soft: #d5d7e0;
     --eduma-text-secondary: #d5d7e0;
     --eduma-text-muted: #9e9fa8;
@@ -160,6 +303,7 @@
     --eduma-surface-alt: #242429;
     --eduma-surface-subtle: #242429;
     --eduma-primary-soft: rgb(83 117 246 / 18%);
+    --eduma-primary-focus: rgb(83 117 246 / 34%);
     --eduma-border: #3a3a40;
     --eduma-border-strong: rgb(255 255 255 / 20%);
     --eduma-border-subtle: #2e2e34;
@@ -167,12 +311,75 @@
     --eduma-divider: #2e2e34;
     --eduma-error: #ff4d4f;
     --eduma-danger: #ff4d4f;
+    --eduma-danger-soft: rgb(255 77 79 / 16%);
     --eduma-success: #52c41a;
+    --eduma-header-glass: rgb(var(--eduma-bg-rgb) / 86%);
+    --eduma-surface-glass: rgb(var(--eduma-surface-rgb) / 94%);
+    --eduma-pill-glass: rgb(var(--eduma-surface-rgb) / 90%);
+    --eduma-segmented-bg: color-mix(in srgb, var(--eduma-card) 85%, transparent);
+    --eduma-pinned-bg: linear-gradient(180deg, rgb(var(--eduma-surface-rgb) / 88%) 0%, rgb(var(--eduma-surface-rgb) / 52%) 100%);
+    --eduma-disabled-bg: rgb(255 255 255 / 10%);
+    --eduma-disabled-fg: rgb(255 255 255 / 38%);
+    --eduma-hover-wash: rgb(255 255 255 / 6%);
+    --eduma-skeleton-bg: #26262b;
+    --eduma-skeleton-shine: #323239;
     --eduma-barrier-bg: rgb(0 0 0 / 42%);
-    --eduma-glass-dialog-bg: rgb(19 19 19 / 97%);
+    --eduma-glass-dialog-bg: rgb(var(--eduma-bg-rgb) / 97%);
     --eduma-grabber: rgb(255 255 255 / 22%);
     --eduma-glass-dialog-border: 0.5px solid #2e2e34;
     --eduma-glass-dialog-shadow: 0 12px 32px rgb(0 0 0 / 30%);
+  }
+
+  :root[data-theme="system"][data-palette="pink"] {
+    --eduma-primary: #f06292;
+    --eduma-primary-hover: #f48fb1;
+    --eduma-primary-soft: rgb(240 98 146 / 18%);
+    --eduma-pinned-gradient: linear-gradient(135deg, #c2185b 0%, #f06292 100%);
+    --eduma-bg: #191419;
+    --eduma-bg-rgb: 25 20 25;
+    --eduma-surface: #211a21;
+    --eduma-surface-rgb: 33 26 33;
+    --eduma-surface-elevated: #2a2029;
+    --eduma-card: #30232d;
+  }
+
+  :root[data-theme="system"][data-palette="monochrome"] {
+    --eduma-primary: #787880;
+    --eduma-primary-hover: #909098;
+    --eduma-primary-soft: rgb(140 140 148 / 20%);
+    --eduma-pinned-gradient: linear-gradient(135deg, #3a3a3e 0%, #58585e 100%);
+    --eduma-bg: #141414;
+    --eduma-bg-rgb: 20 20 20;
+    --eduma-surface: #1e1e1e;
+    --eduma-surface-rgb: 30 30 30;
+    --eduma-surface-elevated: #2b2b2b;
+    --eduma-card: #303030;
+  }
+
+  :root[data-theme="system"][data-palette="ocean"] {
+    --eduma-primary: #14969c;
+    --eduma-primary-hover: #1db0b7;
+    --eduma-primary-soft: rgb(20 150 156 / 20%);
+    --eduma-pinned-gradient: linear-gradient(135deg, #006c72 0%, #14969c 100%);
+    --eduma-bg: #131a1d;
+    --eduma-bg-rgb: 19 26 29;
+    --eduma-surface: #1a2327;
+    --eduma-surface-rgb: 26 35 39;
+    --eduma-surface-elevated: #232e32;
+    --eduma-card: #273337;
+  }
+
+  :root[data-theme="system"][data-palette="forest"] {
+    --eduma-primary: #459457;
+    --eduma-primary-hover: #53aa67;
+    --eduma-primary-soft: rgb(69 148 87 / 20%);
+    --eduma-pinned-gradient: linear-gradient(135deg, #287341 0%, #459457 100%);
+    --eduma-bg: #151a16;
+    --eduma-bg-rgb: 21 26 22;
+    --eduma-surface: #1d251f;
+    --eduma-surface-rgb: 29 37 31;
+    --eduma-surface-elevated: #263129;
+    --eduma-card: #2a362d;
   }
 }
 
@@ -194,7 +401,7 @@ body {
   min-height: 100dvh;
   background: var(--eduma-bg);
   color: var(--eduma-text);
-  font-family: "Raleway", sans-serif;
+  font-family: var(--eduma-font);
   /* Source AppTypography: every Text inherits bodyMedium (w500), never lighter. */
   font-weight: 500;
   -webkit-font-smoothing: antialiased;

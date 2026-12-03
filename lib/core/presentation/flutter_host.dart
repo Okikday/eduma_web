@@ -18,9 +18,26 @@ import 'package:web/web.dart' as web;
 ///   that isn't an embedded screen is handed to the Jaspr router.
 abstract final class FlutterHost {
   static const _base = '/embedHost';
-  static const _embeddedPaths = {'/spacePageCanvas', '/spacePageStatic', '/assistantNewChat', _base};
+  static const _embeddedPaths = {
+    '/spacePageCanvas',
+    '/spacePageStatic',
+    '/assistantNewChat',
+    '/embedHost',
+    '/studyQuiz',
+    '/studyFlashcards',
+    '/studyWritten',
+    '/pageDetails',
+    '/versionHistory',
+    '/pageCompare',
+    '/driveBrowser',
+    '/filePreview',
+    '/notebookDetail',
+    '/studyView',
+    '/transfers',
+  };
 
   static web.HTMLIFrameElement? _frame;
+  static web.HTMLDivElement? _loadingEl;
   static bool _ready = false;
   static bool _listening = false;
   static String? _pending;
@@ -111,6 +128,8 @@ abstract final class FlutterHost {
   /// Removes the app (sign-out): the next session boots a fresh one.
   static void dispose() {
     hide();
+    _loadingEl?.remove();
+    _loadingEl = null;
     _frame?.remove();
     _frame = null;
     _ready = false;
@@ -122,6 +141,11 @@ abstract final class FlutterHost {
     final frame = _frame;
     if (frame == null) return;
     frame.classList.toggle('is-visible', visible);
+    if (visible && !_ready) {
+      _showLoadingPill();
+    } else {
+      _hideLoadingPill();
+    }
     if (visible) {
       frame.removeAttribute('aria-hidden');
       frame.removeAttribute('tabindex');
@@ -131,6 +155,28 @@ abstract final class FlutterHost {
       frame.setAttribute('aria-hidden', 'true');
       frame.setAttribute('tabindex', '-1');
     }
+  }
+
+  static void _showLoadingPill() {
+    if (_loadingEl != null) return;
+    final overlay = web.document.createElement('div') as web.HTMLDivElement;
+    overlay.className = 'eduma-flutter-host-loading';
+    final pill = web.document.createElement('div') as web.HTMLDivElement;
+    pill.className = 'eduma-flutter-host-loading__pill';
+    final spinner = web.document.createElement('span') as web.HTMLSpanElement;
+    spinner.className = 'eduma-flutter-embedded__spinner';
+    final label = web.document.createElement('span') as web.HTMLSpanElement;
+    label.textContent = 'Opening Eduma workspace…';
+    pill.append(spinner);
+    pill.append(label);
+    overlay.append(pill);
+    web.document.body?.append(overlay);
+    _loadingEl = overlay;
+  }
+
+  static void _hideLoadingPill() {
+    _loadingEl?.remove();
+    _loadingEl = null;
   }
 
   static void _listen() {
@@ -147,6 +193,7 @@ abstract final class FlutterHost {
         switch (data['type']) {
           case 'eduma:ready':
             _ready = true;
+            _hideLoadingPill();
             final pending = _pending;
             _pending = null;
             if (pending != null && _visible) _post({'type': 'eduma:open', 'location': pending});

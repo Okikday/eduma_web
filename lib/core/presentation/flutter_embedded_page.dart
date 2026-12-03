@@ -11,22 +11,45 @@ const _jasprPaths = {
   '/home',
   '/spaceDetail',
   '/calendarTab',
+  '/calendar',
   '/libraryTab',
+  '/library',
+  '/libraryGroup',
+  '/libraryCollection',
+  '/libraryRecentsSeeAll',
+  '/libraryGroupsSeeAll',
+  '/libraryBrowseSeeAll',
   '/notifications',
   '/profile',
   '/streak',
+  '/activity',
+  '/premium',
+  '/whatsapp',
+  '/labs',
   '/assistantHistory',
+  '/assistantChat',
   '/pinnedSpacesSeeAll',
+  '/pinnedPagesSeeAll',
   '/recentSpacesSeeAll',
   '/recentCanvasesSeeAll',
   '/legalDocument',
+  '/onboarding',
+  '/profileSetup',
 };
 
 /// Maps a location the embedded app moved to onto a Jaspr route.
 String jasprLocationFor(String flutterLocation) {
   final uri = Uri.tryParse(flutterLocation);
   if (uri == null) return '/main';
-  return _jasprPaths.contains(uri.path) ? uri.toString() : '/main';
+  if (_jasprPaths.contains(uri.path)) return uri.toString();
+  final segments = uri.pathSegments;
+  if (segments.length == 2 && segments.first == 'spaces' && segments[1].isNotEmpty) {
+    return uri.toString();
+  }
+  if (segments.length == 3 && segments[0] == 'library' && segments[1] == 'collections' && segments[2].isNotEmpty) {
+    return uri.toString();
+  }
+  return '/main';
 }
 
 /// A route showing an embedded Flutter screen (Canvas, Notes) through the
@@ -98,12 +121,20 @@ class _FlutterEmbeddedViewState extends State<FlutterEmbeddedView> {
   );
 }
 
-/// Opens a new AI chat (the source's assistant sheet) over the current
-/// screen. Closing the sheet just hides it; moving to another screen from it
-/// (e.g. AI chats) hands that navigation to the Jaspr router.
-void openAiChatOverlay(BuildContext context, {VoidCallback? onClosed}) {
+/// Opens a new AI chat (or resumes an existing conversationId) over the
+/// current screen. Closing the sheet just hides it; moving to another screen
+/// from it (e.g. AI chats) hands that navigation to the Jaspr router.
+void openAiChatOverlay(
+  BuildContext context, {
+  String? conversationId,
+  VoidCallback? onClosed,
+}) {
+  final cid = (conversationId ?? '').trim();
+  final route = cid.isEmpty
+      ? '/assistantNewChat'
+      : Uri(path: '/assistantNewChat', queryParameters: {'conversationId': cid}).toString();
   FlutterHost.open(
-    '/assistantNewChat',
+    route,
     onClose: () {
       FlutterHost.hide();
       onClosed?.call();
