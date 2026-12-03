@@ -1,8 +1,40 @@
 @font-face {
+  font-family: "ABeeZee";
+  src: url("../assets/fonts/ABeeZee-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "ABeeZee";
+  src: url("../assets/fonts/ABeeZee-Italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "Raleway";
   src: url("../assets/fonts/Raleway-Variable.ttf") format("truetype");
   font-style: normal;
   font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "ABeeZee";
+  src: url("../assets/fonts/ABeeZee-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "ABeeZee";
+  src: url("../assets/fonts/ABeeZee-Italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400;
   font-display: swap;
 }
 
@@ -41,7 +73,7 @@
 :root {
   color-scheme: light;
   --eduma-primary: #4b24d2;
-  --eduma-primary-dark: #5375f6;
+  --eduma-primary-dark: #4968f2;
   --eduma-secondary: #4a4d57;
   --eduma-deep-blue: #14143e;
   --eduma-bg: #efeef4;
@@ -76,9 +108,9 @@
   --eduma-success: #30a46c;
   --eduma-warning: #f5a524;
   --eduma-info: #3b82f6;
-  --eduma-whatsapp: #25d366;
+  --eduma-whatsapp: #128c7e;
   --eduma-gold: #e2a90f;
-  --eduma-font: "Raleway", sans-serif;
+  --eduma-font: "ABeeZee", "Raleway", sans-serif;
 
   /* Semantic glass & surface tokens for light/dark parity. */
   --eduma-header-glass: rgb(var(--eduma-bg-rgb) / 86%);
@@ -126,17 +158,17 @@
   font-family: var(--eduma-font);
   color: var(--eduma-text);
   background: var(--eduma-bg);
-  font-synthesis: none;
+  font-synthesis: weight;
   text-rendering: optimizeLegibility;
 }
 
 /* ── Light Palettes (`AppThemePalette`) ─────────────────────────────────── */
 :root[data-palette="pink"] {
-  --eduma-primary: #c2185b;
-  --eduma-primary-hover: #ad1457;
-  --eduma-primary-soft: rgb(194 24 91 / 11%);
-  --eduma-primary-focus: rgb(194 24 91 / 28%);
-  --eduma-pinned-gradient: linear-gradient(135deg, #c2185b 0%, #e91e63 100%);
+  --eduma-primary: #ad1457;
+  --eduma-primary-hover: #94104a;
+  --eduma-primary-soft: rgb(173 20 87 / 11%);
+  --eduma-primary-focus: rgb(173 20 87 / 28%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #ad1457 0%, #db2b6e 100%);
   --eduma-bg: #ebebeb;
   --eduma-bg-rgb: 235 235 235;
   --eduma-surface: #fffdff;
@@ -158,11 +190,11 @@
 }
 
 :root[data-palette="ocean"] {
-  --eduma-primary: #006c72;
-  --eduma-primary-hover: #00575c;
-  --eduma-primary-soft: rgb(0 108 114 / 11%);
-  --eduma-primary-focus: rgb(0 108 114 / 28%);
-  --eduma-pinned-gradient: linear-gradient(135deg, #006c72 0%, #0284c7 100%);
+  --eduma-primary: #00636e;
+  --eduma-primary-hover: #00515a;
+  --eduma-primary-soft: rgb(0 99 110 / 11%);
+  --eduma-primary-focus: rgb(0 99 110 / 28%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #00636e 0%, #00818f 100%);
   --eduma-bg: #ebebeb;
   --eduma-bg-rgb: 235 235 235;
   --eduma-surface: #ffffff;
@@ -171,11 +203,11 @@
 }
 
 :root[data-palette="forest"] {
-  --eduma-primary: #287341;
-  --eduma-primary-hover: #1f5c33;
-  --eduma-primary-soft: rgb(40 115 65 / 11%);
-  --eduma-primary-focus: rgb(40 115 65 / 28%);
-  --eduma-pinned-gradient: linear-gradient(135deg, #287341 0%, #16a34a 100%);
+  --eduma-primary: #0f6b35;
+  --eduma-primary-hover: #0b572a;
+  --eduma-primary-soft: rgb(15 107 53 / 11%);
+  --eduma-primary-focus: rgb(15 107 53 / 28%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #0f6b35 0%, #158543 100%);
   --eduma-bg: #ebebeb;
   --eduma-bg-rgb: 235 235 235;
   --eduma-surface: #ffffff;
@@ -185,8 +217,8 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --eduma-primary: #5375f6;
-  --eduma-primary-hover: #6c89ff;
+  --eduma-primary: #4968f2;
+  --eduma-primary-hover: #5e7af5;
   --eduma-bg: #131313;
   --eduma-bg-rgb: 19 19 19;
   --eduma-surface: #1f1f22;
@@ -202,8 +234,8 @@
   --eduma-muted: #9e9fa8;
   --eduma-surface-alt: #242429;
   --eduma-surface-subtle: #242429;
-  --eduma-primary-soft: rgb(83 117 246 / 18%);
-  --eduma-primary-focus: rgb(83 117 246 / 34%);
+  --eduma-primary-soft: rgb(73 104 242 / 18%);
+  --eduma-primary-focus: rgb(73 104 242 / 34%);
   --eduma-border: #3a3a40;
   --eduma-border-strong: rgb(255 255 255 / 20%);
   --eduma-border-subtle: #2e2e34;
@@ -213,6 +245,7 @@
   --eduma-danger: #ff4d4f;
   --eduma-danger-soft: rgb(255 77 79 / 16%);
   --eduma-success: #52c41a;
+  --eduma-whatsapp: #25d366;
   --eduma-header-glass: rgb(var(--eduma-bg-rgb) / 86%);
   --eduma-surface-glass: rgb(var(--eduma-surface-rgb) / 94%);
   --eduma-pill-glass: rgb(var(--eduma-surface-rgb) / 90%);
@@ -231,10 +264,10 @@
 }
 
 :root[data-theme="dark"][data-palette="pink"] {
-  --eduma-primary: #f06292;
-  --eduma-primary-hover: #f48fb1;
-  --eduma-primary-soft: rgb(240 98 146 / 18%);
-  --eduma-pinned-gradient: linear-gradient(135deg, #c2185b 0%, #f06292 100%);
+  --eduma-primary: #db2b6e;
+  --eduma-primary-hover: #ec4584;
+  --eduma-primary-soft: rgb(219 43 110 / 18%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #ad1457 0%, #db2b6e 100%);
   --eduma-bg: #191419;
   --eduma-bg-rgb: 25 20 25;
   --eduma-surface: #211a21;
@@ -244,9 +277,9 @@
 }
 
 :root[data-theme="dark"][data-palette="monochrome"] {
-  --eduma-primary: #787880;
-  --eduma-primary-hover: #909098;
-  --eduma-primary-soft: rgb(140 140 148 / 20%);
+  --eduma-primary: #737373;
+  --eduma-primary-hover: #8a8a8a;
+  --eduma-primary-soft: rgb(115 115 115 / 20%);
   --eduma-pinned-gradient: linear-gradient(135deg, #3a3a3e 0%, #58585e 100%);
   --eduma-bg: #141414;
   --eduma-bg-rgb: 20 20 20;
@@ -257,10 +290,10 @@
 }
 
 :root[data-theme="dark"][data-palette="ocean"] {
-  --eduma-primary: #14969c;
-  --eduma-primary-hover: #1db0b7;
-  --eduma-primary-soft: rgb(20 150 156 / 20%);
-  --eduma-pinned-gradient: linear-gradient(135deg, #006c72 0%, #14969c 100%);
+  --eduma-primary: #00818f;
+  --eduma-primary-hover: #009aa8;
+  --eduma-primary-soft: rgb(0 129 143 / 20%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #00636e 0%, #00818f 100%);
   --eduma-bg: #131a1d;
   --eduma-bg-rgb: 19 26 29;
   --eduma-surface: #1a2327;
@@ -270,10 +303,10 @@
 }
 
 :root[data-theme="dark"][data-palette="forest"] {
-  --eduma-primary: #459457;
-  --eduma-primary-hover: #53aa67;
-  --eduma-primary-soft: rgb(69 148 87 / 20%);
-  --eduma-pinned-gradient: linear-gradient(135deg, #287341 0%, #459457 100%);
+  --eduma-primary: #158543;
+  --eduma-primary-hover: #1d9d51;
+  --eduma-primary-soft: rgb(21 133 67 / 20%);
+  --eduma-pinned-gradient: linear-gradient(135deg, #0f6b35 0%, #158543 100%);
   --eduma-bg: #151a16;
   --eduma-bg-rgb: 21 26 22;
   --eduma-surface: #1d251f;
@@ -285,8 +318,8 @@
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
-    --eduma-primary: #5375f6;
-    --eduma-primary-hover: #6c89ff;
+    --eduma-primary: #4968f2;
+    --eduma-primary-hover: #5e7af5;
     --eduma-bg: #131313;
     --eduma-bg-rgb: 19 19 19;
     --eduma-surface: #1f1f22;
@@ -302,8 +335,8 @@
     --eduma-muted: #9e9fa8;
     --eduma-surface-alt: #242429;
     --eduma-surface-subtle: #242429;
-    --eduma-primary-soft: rgb(83 117 246 / 18%);
-    --eduma-primary-focus: rgb(83 117 246 / 34%);
+    --eduma-primary-soft: rgb(73 104 242 / 18%);
+    --eduma-primary-focus: rgb(73 104 242 / 34%);
     --eduma-border: #3a3a40;
     --eduma-border-strong: rgb(255 255 255 / 20%);
     --eduma-border-subtle: #2e2e34;
@@ -313,6 +346,7 @@
     --eduma-danger: #ff4d4f;
     --eduma-danger-soft: rgb(255 77 79 / 16%);
     --eduma-success: #52c41a;
+    --eduma-whatsapp: #25d366;
     --eduma-header-glass: rgb(var(--eduma-bg-rgb) / 86%);
     --eduma-surface-glass: rgb(var(--eduma-surface-rgb) / 94%);
     --eduma-pill-glass: rgb(var(--eduma-surface-rgb) / 90%);
@@ -331,10 +365,10 @@
   }
 
   :root[data-theme="system"][data-palette="pink"] {
-    --eduma-primary: #f06292;
-    --eduma-primary-hover: #f48fb1;
-    --eduma-primary-soft: rgb(240 98 146 / 18%);
-    --eduma-pinned-gradient: linear-gradient(135deg, #c2185b 0%, #f06292 100%);
+    --eduma-primary: #db2b6e;
+    --eduma-primary-hover: #ec4584;
+    --eduma-primary-soft: rgb(219 43 110 / 18%);
+    --eduma-pinned-gradient: linear-gradient(135deg, #ad1457 0%, #db2b6e 100%);
     --eduma-bg: #191419;
     --eduma-bg-rgb: 25 20 25;
     --eduma-surface: #211a21;
@@ -344,9 +378,9 @@
   }
 
   :root[data-theme="system"][data-palette="monochrome"] {
-    --eduma-primary: #787880;
-    --eduma-primary-hover: #909098;
-    --eduma-primary-soft: rgb(140 140 148 / 20%);
+    --eduma-primary: #737373;
+    --eduma-primary-hover: #8a8a8a;
+    --eduma-primary-soft: rgb(115 115 115 / 20%);
     --eduma-pinned-gradient: linear-gradient(135deg, #3a3a3e 0%, #58585e 100%);
     --eduma-bg: #141414;
     --eduma-bg-rgb: 20 20 20;
@@ -357,10 +391,10 @@
   }
 
   :root[data-theme="system"][data-palette="ocean"] {
-    --eduma-primary: #14969c;
-    --eduma-primary-hover: #1db0b7;
-    --eduma-primary-soft: rgb(20 150 156 / 20%);
-    --eduma-pinned-gradient: linear-gradient(135deg, #006c72 0%, #14969c 100%);
+    --eduma-primary: #00818f;
+    --eduma-primary-hover: #009aa8;
+    --eduma-primary-soft: rgb(0 129 143 / 20%);
+    --eduma-pinned-gradient: linear-gradient(135deg, #00636e 0%, #00818f 100%);
     --eduma-bg: #131a1d;
     --eduma-bg-rgb: 19 26 29;
     --eduma-surface: #1a2327;
@@ -370,10 +404,10 @@
   }
 
   :root[data-theme="system"][data-palette="forest"] {
-    --eduma-primary: #459457;
-    --eduma-primary-hover: #53aa67;
-    --eduma-primary-soft: rgb(69 148 87 / 20%);
-    --eduma-pinned-gradient: linear-gradient(135deg, #287341 0%, #459457 100%);
+    --eduma-primary: #158543;
+    --eduma-primary-hover: #1d9d51;
+    --eduma-primary-soft: rgb(21 133 67 / 20%);
+    --eduma-pinned-gradient: linear-gradient(135deg, #0f6b35 0%, #158543 100%);
     --eduma-bg: #151a16;
     --eduma-bg-rgb: 21 26 22;
     --eduma-surface: #1d251f;

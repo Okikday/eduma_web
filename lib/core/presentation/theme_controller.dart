@@ -6,11 +6,11 @@ import '../../features/auth/data/auth_api.dart';
 
 /// Color palettes matching `AppThemePalette` in `../eduma`.
 enum EdumaThemePalette {
-  eduma('eduma', 'Default · Eduma', 'The original Eduma colors', '#4b24d2', '#5375f6'),
-  pink('pink', 'Pink', 'Warm rose accents and soft blush surfaces', '#c2185b', '#f06292'),
-  monochrome('monochrome', 'Monochrome', 'A restrained palette of black, white and gray', '#343434', '#606060'),
-  ocean('ocean', 'Ocean', 'Clear teal accents with cool surfaces', '#006c72', '#08767b'),
-  forest('forest', 'Forest', 'Natural green accents with calm surfaces', '#287341', '#397548');
+  eduma('eduma', 'Default · Eduma', 'The original Eduma colors', '#4b24d2', '#4968f2'),
+  pink('pink', 'Pink', 'Warm rose accents and soft blush surfaces', '#ad1457', '#db2b6e'),
+  monochrome('monochrome', 'Monochrome', 'A restrained palette of black, white and gray', '#343434', '#737373'),
+  ocean('ocean', 'Ocean', 'Clear teal accents with cool surfaces', '#00636e', '#00818f'),
+  forest('forest', 'Forest', 'Natural green accents with calm surfaces', '#0f6b35', '#158543');
 
   const EdumaThemePalette(this.key, this.label, this.description, this.lightHex, this.darkHex);
 
@@ -31,8 +31,8 @@ enum EdumaThemePalette {
 
 /// UI fonts matching `AppFont` in `../eduma`.
 enum EdumaAppFont {
-  raleway('raleway', 'Raleway', 'Raleway', 'Default Font', null),
-  aBeeZee('abeezee', 'ABeeZee', 'ABeeZee', 'Friendly and easy to read', 'ABeeZee:ital@0;1'),
+  aBeeZee('abeezee', 'ABeeZee', 'ABeeZee', 'Default font, friendly and easy to read', null),
+  raleway('raleway', 'Raleway', 'Raleway', 'Elegant and airy, with every weight', null),
   agbalumo('agbalumo', 'Agbalumo', 'Agbalumo', 'Bold, bouncy and full of character', 'Agbalumo'),
   bellota('bellota', 'Bellota', 'Bellota', 'Soft and rounded with a light touch', 'Bellota:ital,wght@0,400;0,700;1,400;1,700'),
   calSans('calsans', 'Cal Sans', 'Cal Sans', 'Geometric and confident', 'Cal+Sans'),
@@ -51,7 +51,7 @@ enum EdumaAppFont {
     for (final f in values) {
       if (f.key == normalized) return f;
     }
-    return raleway;
+    return aBeeZee;
   }
 }
 
@@ -98,7 +98,7 @@ abstract final class EdumaThemeController {
             web.window.localStorage.getItem(_legacyFontStorageKey),
       );
     } catch (_) {
-      return EdumaAppFont.raleway;
+      return EdumaAppFont.aBeeZee;
     }
   }
 
@@ -160,9 +160,11 @@ abstract final class EdumaThemeController {
     _ensureGoogleFontLoaded(font);
     final root = web.document.documentElement as web.HTMLElement?;
     if (root != null) {
-      final familyValue = font == EdumaAppFont.raleway
-          ? '"Raleway", sans-serif'
-          : '"${font.family}", "Raleway", sans-serif';
+      final familyValue = switch (font) {
+        EdumaAppFont.aBeeZee => '"ABeeZee", "Raleway", sans-serif',
+        EdumaAppFont.raleway => '"Raleway", sans-serif',
+        _ => '"${font.family}", "Raleway", sans-serif',
+      };
       root.style.setProperty('--eduma-font', familyValue);
       root.style.fontFamily = familyValue;
     }
