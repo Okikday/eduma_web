@@ -4,7 +4,11 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../../../../core/presentation/eduma_link.dart';
+import '../../../../core/presentation/eduma_toast.dart';
+import '../../../onboarding/data/onboarding_api.dart';
+import '../../data/auth_api.dart';
 import '../../logic/auth_actions.dart';
+import '../../logic/sign_up_store.dart';
 import '../widgets/auth_frame.dart';
 
 class VerifyEmailPage extends StatefulComponent {
@@ -30,13 +34,21 @@ class VerifyEmailPageState extends State<VerifyEmailPage> {
   String _code = '';
   String _pendingToken = '';
   bool _loading = false;
+  bool _checkingLink = false;
   bool _resending = false;
   bool _verified = false;
   bool _codeFocused = false;
+  bool _shakeOtp = false;
   DateTime? _resendAvailableAt;
   DateTime? _lockedUntil;
   Timer? _countdownTimer;
+  Timer? _shakeTimer;
   String? _error;
+
+  String get _resolvedEmail =>
+      _email.trim().isNotEmpty ? _email.trim() : (EdumaAuthApi.instance.currentSession?.email ?? '').trim();
+
+  bool get _hasSession => EdumaAuthApi.instance.currentSession != null;
 
   int get _resendSecondsRemaining {
     final until = _resendAvailableAt;
@@ -68,6 +80,7 @@ class VerifyEmailPageState extends State<VerifyEmailPage> {
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _shakeTimer?.cancel();
     super.dispose();
   }
 
@@ -98,11 +111,12 @@ class VerifyEmailPageState extends State<VerifyEmailPage> {
   Future<void> _verify() async {
     final token = _pendingToken;
     final code = token.isNotEmpty ? '' : _code.replaceAll(RegExp(r'\D'), '');
+    final email = _resolvedEmail;
     if (token.isEmpty && code.length != _codeLength) {
-      setState(() => _error = 'Enter the six-digit code from your email.');
+      _triggerShake('Enter the six-digit code from your email.');
       return;
     }
-    if (token.isEmpty && _email.trim().isEmpty) {
+    if (token.isEmpty && email.isEmpty && !_hasSession) {
       setState(() => _error = 'Sign in to enter your code.');
       return;
     }
@@ -110,19 +124,24 @@ class VerifyEmailPageState extends State<VerifyEmailPage> {
 
     setState(() {
       _loading = true;
+      _checkingLink = token.isNotEmpty;
       _error = null;
-      // Consume any URL link token so a failed/expired link does not block manual OTP entry.
       _pendingToken = '';
     });
     try {
       final session = await AuthActions.verifyEmail(
         code: code,
-        email: _email,
+        email: email,
         token: token,
       );
       if (!mounted) return;
       if (session != null) {
-        edumaNavigate(context, '/main', replace: true);
+        await SignUpStore.markSignedInHere();
+        unawaited(SignUpStore.flushPendingPhoto(email: session.email.isNotEmpty ? session.email : email));
+        if (!mounted) return;
+        EdumaToast.success('Email verified!');
+        final needsSetup = !OnboardingApi.currentProfile().isSettled && !SignUpStore.hasDismissedAboutYou();
+        edumaNavigate(context, needsSetup ? '/profileSetup' : '/main', replace: true);
       } else {
         setState(() => _verified = true);
       }
@@ -136,13 +155,34 @@ class VerifyEmailPageState extends State<VerifyEmailPage> {
       final message = switch (codeName) {
         'INVALID_CODE' => "That code isn't right. Check the email and try again.",
         'EXPIRED' || 'CODE_EXPIRED' => 'That code has expired. Send yourself a new one.',
-        _ when error.statusCode == 401 && _email.isEmpty => 'Sign in to enter your code.',
+        _ when error.statusCode == 401 && email.isEmpty => 'Sign in to enter your code.',
         _ => error.message,
       };
-      setState(() => _error = message);
+      _triggerShake(message);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _checkingLink = false;
+        });
+      }
     }
+  }
+
+  void _triggerShake(String message) {
+    _shakeTimer?.cancel();
+    setState(() {
+      _error = message;
+      _shakeOtp = true;
+    });
+    _shakeTimer = Timer(const Duration(milliseconds: 420), () {
+      if (mounted) setState(() => _shakeOtp = false);
+    });
+  }
+
+  Future<void> _signOutAndSwitch() async {
+    await AuthActions.signOut();
+    if (mounted) edumaNavigate(context, '/sign-in', replace: true);
   }
 
   Future<void> _resend() async {
@@ -152,7 +192,7 @@ class VerifyEmailPageState extends State<VerifyEmailPage> {
       _error = null;
     });
     try {
-      await AuthActions.resendVerification(email: _email);
+      await AuthActions.resendVerification(email: _resolvedEmail);
       if (mounted) _startResendCooldown();
     } on AuthApiException catch (error) {
       if (!mounted) return;
@@ -218,7 +258,7 @@ class VerifyEmailPageState extends State<VerifyEmailPage> {
                   children: [.text('Sign in')],
                 ),
               ] else ...[
-                if (_pendingToken.isNotEmpty && _loading)
+                if (_checkingLink && _loading)
                   p(classes: 'auth-verify-status', [
                     .text('Confirming your email…'),
                   ])
@@ -234,7 +274,11 @@ class VerifyEmailPageState extends State<VerifyEmailPage> {
                     },
                     [
                       div(
-                        classes: _codeFocused ? 'auth-otp auth-otp--focused' : 'auth-otp',
+                        classes: [
+                          'auth-otp',
+                          if (_codeFocused) 'auth-otp--focused',
+                          if (_shakeOtp) 'auth-otp--shake',
+                        ].join(' '),
                         [
                           for (var index = 0; index < _codeLength; index++)
                             span(
@@ -309,6 +353,14 @@ class VerifyEmailPageState extends State<VerifyEmailPage> {
                       disabled: _resending || _resendSecondsRemaining > 0,
                       onClick: _resend,
                       [.text(_resendLabel)],
+                    ),
+                  ]),
+                  div(classes: 'auth-resend-row', [
+                    button(
+                      classes: 'auth-text-button',
+                      type: ButtonType.button,
+                      onClick: () => unawaited(_signOutAndSwitch()),
+                      [.text(_hasSession ? 'Sign out' : 'Use a different email')],
                     ),
                   ]),
                 ],

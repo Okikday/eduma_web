@@ -1,44 +1,62 @@
 (() => {
-  const rendered = new WeakSet();
-  let initialized = false;
+  let activeClientId = '';
+  let initializedClientId = '';
+  let lastTheme = '';
 
-  function renderButton() {
+  const buttonTheme = () =>
+    document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline';
+
+  const emitToken = (credential) => {
+    const input = document.getElementById('google-id-token');
+    if (!input || !credential) return;
+    input.value = credential;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+
+  const renderButton = (force = false) => {
     const container = document.getElementById('google-sign-in-button');
-    const googleId = window.google?.accounts?.id;
-    const clientId = container?.dataset.googleClientId;
-    if (!container || !googleId || !clientId || rendered.has(container)) return;
+    if (!container || !window.google?.accounts?.id) return;
 
-    if (!initialized) {
-      googleId.initialize({
+    const clientId = container.dataset.googleClientId;
+    if (!clientId) return;
+
+    const theme = buttonTheme();
+    if (!force && container.dataset.rendered === 'true' && lastTheme === theme) return;
+
+    activeClientId = clientId;
+    lastTheme = theme;
+
+    if (initializedClientId !== clientId) {
+      initializedClientId = clientId;
+      window.google.accounts.id.initialize({
         client_id: clientId,
-        callback: (response) => {
-          const receiver = document.getElementById('google-id-token');
-          if (!response.credential || !receiver) return;
-          receiver.value = response.credential;
-          receiver.dispatchEvent(new Event('input', { bubbles: true }));
-          receiver.value = '';
-        },
+        callback: (response) => emitToken(response?.credential || ''),
       });
-      initialized = true;
     }
 
-    const width = Math.min(
-      400,
-      Math.max(200, Math.floor(container.getBoundingClientRect().width)),
-    );
-    googleId.renderButton(container, {
-      theme: 'outline',
+    container.innerHTML = '';
+    const width = Math.min(Math.max(container.parentElement?.clientWidth || 320, 220), 400);
+    window.google.accounts.id.renderButton(container, {
+      theme,
       size: 'large',
-      text: 'continue_with',
       shape: 'pill',
       width,
     });
-    rendered.add(container);
-  }
+    container.dataset.rendered = 'true';
+  };
 
-  new MutationObserver(renderButton).observe(document.documentElement, {
+  window.addEventListener('load', () => renderButton());
+  new MutationObserver(() => renderButton()).observe(document.documentElement, {
     childList: true,
     subtree: true,
   });
-  window.addEventListener('load', renderButton);
+  new MutationObserver(() => {
+    if (activeClientId && buttonTheme() !== lastTheme) {
+      renderButton(true);
+    }
+  }).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  });
 })();

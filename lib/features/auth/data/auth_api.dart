@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:hive_ce/hive.dart';
 import 'package:http/browser_client.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:web/web.dart' as web;
 
 import '../../../core/data/eduma_memory_cache.dart';
@@ -228,10 +230,92 @@ class EdumaAuthApi {
     Map<String, Object?> body = const {},
   }) => requestAuthenticated('PATCH', path, queryParameters: queryParameters, body: body);
 
+  Future<Map<String, dynamic>> putAuthenticated(
+    String path, {
+    Map<String, String> queryParameters = const {},
+    Map<String, Object?> body = const {},
+  }) => requestAuthenticated('PUT', path, queryParameters: queryParameters, body: body);
+
   Future<Map<String, dynamic>> deleteAuthenticated(
     String path, {
     Map<String, String> queryParameters = const {},
   }) => requestAuthenticated('DELETE', path, queryParameters: queryParameters);
+
+  Future<Map<String, dynamic>> postMultipartAuthenticated(
+    String path, {
+    required String fieldName,
+    required Uint8List bytes,
+    required String filename,
+    String? contentType,
+    Map<String, String> fields = const {},
+    Map<String, String> queryParameters = const {},
+  }) async {
+    if (!path.startsWith('/') || path.startsWith('//')) {
+      throw const AuthApiException(
+        message: 'Eduma received an invalid API path.',
+      );
+    }
+    if (_accessToken == null || _accessToken!.isEmpty) {
+      await restoreSession();
+    }
+    if (_accessToken == null || _accessToken!.isEmpty) {
+      throw const AuthApiException(
+        message: 'Your session has expired. Please sign in again.',
+        statusCode: 401,
+      );
+    }
+    final uri = Uri.parse('$_baseUrl$path').replace(
+      queryParameters: queryParameters.isEmpty ? null : queryParameters,
+    );
+    Future<Map<String, dynamic>> sendOnce() async {
+      final request = http.MultipartRequest('POST', uri)..headers['Accept'] = 'application/json';
+      final token = _accessToken ?? '';
+      if (token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+      request.fields.addAll(fields);
+      MediaType? mediaType;
+      if (contentType != null && contentType.contains('/')) {
+        final parts = contentType.split('/');
+        mediaType = MediaType(parts[0].trim(), parts[1].trim());
+      }
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          fieldName,
+          bytes,
+          filename: filename,
+          contentType: mediaType,
+        ),
+      );
+      late final http.Response response;
+      try {
+        final streamed = await _client.send(request).timeout(_timeout);
+        response = await http.Response.fromStream(streamed).timeout(_timeout);
+      } on TimeoutException {
+        throw const AuthApiException(
+          message: 'The Eduma server took too long to respond. Please try again.',
+        );
+      } on http.ClientException {
+        throw const AuthApiException(
+          message: 'Could not reach Eduma. Check your connection and try again.',
+        );
+      }
+      final decoded = _decodeResponse(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw _responseError(response, decoded);
+      }
+      return _payload(decoded);
+    }
+
+    try {
+      return await sendOnce();
+    } on AuthApiException catch (error) {
+      if (error.statusCode != 401 || path.startsWith('/auth/')) rethrow;
+      final refreshed = await restoreSession(forceRefresh: true);
+      if (refreshed == null || refreshed.accessToken.isEmpty) rethrow;
+      return sendOnce();
+    }
+  }
 
   Future<Map<String, dynamic>> requestAuthenticated(
     String method,
@@ -273,8 +357,10 @@ class EdumaAuthApi {
   Future<void> resetPassword({
     required String token,
     required String newPassword,
+    String email = '',
   }) async {
     await _post('/auth/reset-password', {
+      if (email.trim().isNotEmpty) 'email': email.trim(),
       'token': token.trim(),
       'newPassword': newPassword,
     });
@@ -599,6 +685,11 @@ class EdumaAuthApi {
       );
     }
     final box = await _appBox();
+    final previousUserId = '${await box.get('userId') ?? ''}';
+    if (previousUserId.isNotEmpty && previousUserId != session.userId) {
+      EdumaMemoryCache.instance.clear();
+    }
+    EdumaMemoryCache.instance.ensureUser(session.userId);
     _accessToken = session.accessToken;
     _currentSession = session;
     await box.putAll({
@@ -662,7 +753,6 @@ class EdumaAuthApi {
       'userId',
       'userRole',
       'isUserSignedIn',
-      'auth_signed_in_here_v1',
     ]);
   }
 

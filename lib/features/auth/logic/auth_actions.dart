@@ -47,7 +47,8 @@ abstract final class AuthActions {
   static Future<void> resetPassword({
     required String token,
     required String newPassword,
-  }) => _api.resetPassword(token: token, newPassword: newPassword);
+    String email = '',
+  }) => _api.resetPassword(token: token, newPassword: newPassword, email: email);
 
   static Future<EdumaSession?> verifyEmail({
     required String code,

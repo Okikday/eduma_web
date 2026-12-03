@@ -5,10 +5,13 @@ import 'package:jaspr/jaspr.dart';
 import 'package:web/web.dart' as web;
 
 import '../../../../core/presentation/eduma_link.dart';
+import '../../../onboarding/data/onboarding_api.dart';
 import '../../data/auth_api.dart' show edumaGoogleSignInConfigured;
 import '../../logic/auth_actions.dart';
 import '../../logic/sign_up_logic.dart';
+import '../../logic/sign_up_store.dart';
 import '../widgets/auth_frame.dart';
+import '../widgets/legal_consent_dialog.dart';
 import '../widgets/sign_up_bars.dart';
 import '../widgets/sign_up_photo_step.dart';
 import '../widgets/sign_up_steps.dart';
@@ -55,12 +58,55 @@ class SignUpPageState extends State<SignUpPage> {
     _ => _termsAccepted,
   };
 
+  bool _showConsentModal = false;
+  String _pendingGoogleToken = '';
+
   @override
   void initState() {
     super.initState();
-    final code = SignUpLogic.referralCodeFrom(component.referralCode);
-    _referralCode = code ?? component.referralCode;
-    _referralFromLink = _referralCode.isNotEmpty;
+    _termsAccepted = SignUpStore.hasAcceptedCurrentTerms();
+    final draft = SignUpStore.readDraft();
+    if (draft != null) {
+      _name = draft.name;
+      _username = draft.username;
+      _usernameEdited = draft.username.isNotEmpty;
+      _email = draft.email;
+      _photoDataUrl = draft.photoDataUrl;
+    }
+    final linkCode = SignUpLogic.referralCodeFrom(component.referralCode);
+    if (linkCode != null && linkCode.isNotEmpty) {
+      _referralCode = linkCode;
+      _referralFromLink = true;
+      unawaited(SignUpStore.saveReferral(linkCode, fromLink: true));
+    } else if (component.referralCode.trim().isNotEmpty) {
+      _referralCode = component.referralCode.trim();
+      _referralFromLink = true;
+      unawaited(SignUpStore.saveReferral(_referralCode, fromLink: true));
+    } else if (draft != null && draft.referralCode.isNotEmpty) {
+      _referralCode = draft.referralCode;
+      _referralFromLink = false;
+    } else {
+      final savedRef = SignUpStore.readReferral();
+      if (savedRef != null) {
+        _referralCode = savedRef.code;
+        _referralFromLink = savedRef.fromLink;
+      }
+    }
+    if (_username.isNotEmpty) _scheduleUsernameCheck();
+  }
+
+  void _saveDraft() {
+    unawaited(
+      SignUpStore.saveDraft(
+        SignUpDraft(
+          name: _name,
+          username: _usernameEdited ? _username : '',
+          email: _email,
+          referralCode: _referralCode,
+          photoDataUrl: _photoDataUrl,
+        ),
+      ),
+    );
   }
 
   @override
@@ -94,6 +140,7 @@ class SignUpPageState extends State<SignUpPage> {
       }
     });
     _scheduleUsernameCheck();
+    _saveDraft();
   }
 
   void _onUsernameChanged(String value) {
@@ -104,6 +151,7 @@ class SignUpPageState extends State<SignUpPage> {
       _error = null;
     });
     _scheduleUsernameCheck();
+    _saveDraft();
   }
 
   void _scheduleUsernameCheck() {
@@ -162,6 +210,7 @@ class SignUpPageState extends State<SignUpPage> {
       _error = null;
     });
     _scheduleReferralCheck();
+    _saveDraft();
   }
 
   void _scheduleReferralCheck() {
@@ -278,13 +327,11 @@ class SignUpPageState extends State<SignUpPage> {
     final username = _username.trim().toLowerCase();
     final email = _email.trim();
     final code = _referralCheck == ReferralCheck.invalid ? null : SignUpLogic.cleanReferralCode(_referralCode);
-    if (!_termsAccepted) {
-      _showValidationError(
-        'Please read and agree to the Terms of Service to create your account.',
-        'auth-consent',
-      );
+    if (!_termsAccepted && !SignUpStore.hasAcceptedCurrentTerms()) {
+      setState(() => _showConsentModal = true);
       return;
     }
+    unawaited(SignUpStore.acceptCurrentTerms());
 
     setState(() {
       _loading = true;
@@ -309,11 +356,13 @@ class SignUpPageState extends State<SignUpPage> {
           referralCode: '',
         );
       }
+      await _finalizeCreatedAccount(email);
       if (mounted) _goToVerification(email);
     } on AuthApiException catch (error) {
       if (error.isEmailNotVerified) {
         try {
           await AuthActions.acceptPendingSession(error);
+          await _finalizeCreatedAccount(email);
           if (mounted) _goToVerification(email);
         } on AuthApiException catch (sessionError) {
           if (mounted) setState(() => _error = sessionError.message);
@@ -342,6 +391,15 @@ class SignUpPageState extends State<SignUpPage> {
     return text.contains('referral') || text.contains('invite');
   }
 
+  Future<void> _finalizeCreatedAccount(String email) async {
+    final photo = _photoDataUrl;
+    if (photo != null && photo.isNotEmpty) {
+      await SignUpStore.stagePendingPhoto(email: email, dataUrl: photo);
+    }
+    await SignUpStore.clearDraft();
+    await SignUpStore.clearReferral();
+  }
+
   void _goToVerification(String email) {
     edumaNavigate(
       context,
@@ -354,10 +412,11 @@ class SignUpPageState extends State<SignUpPage> {
 
   Future<void> _completeGoogleSignIn(String idToken) async {
     if (idToken.isEmpty || _loading) return;
-    if (!_termsAccepted) {
-      setState(
-        () => _error = 'Please agree to the Terms of Service and acknowledge the Privacy Policy before continuing.',
-      );
+    if (!_termsAccepted && !SignUpStore.hasAcceptedCurrentTerms()) {
+      setState(() {
+        _pendingGoogleToken = idToken;
+        _showConsentModal = true;
+      });
       return;
     }
     if (!edumaGoogleSignInConfigured) {
@@ -367,6 +426,7 @@ class SignUpPageState extends State<SignUpPage> {
       return;
     }
 
+    unawaited(SignUpStore.acceptCurrentTerms());
     final code = _referralCheck == ReferralCheck.invalid ? null : SignUpLogic.cleanReferralCode(_referralCode);
     setState(() {
       _loading = true;
@@ -374,7 +434,12 @@ class SignUpPageState extends State<SignUpPage> {
     });
     try {
       await AuthActions.googleSignIn(idToken, referralCode: code);
-      if (mounted) edumaNavigate(context, '/main', replace: true);
+      await SignUpStore.markSignedInHere();
+      await SignUpStore.clearDraft();
+      await SignUpStore.clearReferral();
+      if (!mounted) return;
+      final needsSetup = !OnboardingApi.currentProfile().isSettled && !SignUpStore.hasDismissedAboutYou();
+      edumaNavigate(context, needsSetup ? '/profileSetup' : '/main', replace: true);
     } on AuthApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } finally {
@@ -475,10 +540,13 @@ class SignUpPageState extends State<SignUpPage> {
               password: _password,
               passwordVisible: _passwordVisible,
               error: _error,
-              onEmailChanged: (value) => setState(() {
-                _email = value;
-                _error = null;
-              }),
+              onEmailChanged: (value) {
+                setState(() {
+                  _email = value;
+                  _error = null;
+                });
+                _saveDraft();
+              },
               onPasswordChanged: (value) => setState(() {
                 _password = value;
                 _error = null;
@@ -491,11 +559,17 @@ class SignUpPageState extends State<SignUpPage> {
               photoDataUrl: _photoDataUrl,
               busy: false,
               error: _error,
-              onPhotoSelected: (dataUrl) => setState(() {
-                _photoDataUrl = dataUrl;
-                _error = null;
-              }),
-              onRemovePhoto: () => setState(() => _photoDataUrl = null),
+              onPhotoSelected: (dataUrl) {
+                setState(() {
+                  _photoDataUrl = dataUrl;
+                  _error = null;
+                });
+                _saveDraft();
+              },
+              onRemovePhoto: () {
+                setState(() => _photoDataUrl = null);
+                _saveDraft();
+              },
             ),
             _ => signUpReferralStep(
               referralCode: _referralCode,
@@ -512,12 +586,36 @@ class SignUpPageState extends State<SignUpPage> {
           termsAccepted: _termsAccepted,
           loading: _loading,
           canContinue: _canContinue,
-          onTermsChanged: (value) => setState(() {
-            _termsAccepted = value;
-            _error = null;
-          }),
+          onTermsChanged: (value) {
+            setState(() {
+              _termsAccepted = value;
+              _error = null;
+            });
+            if (value) unawaited(SignUpStore.acceptCurrentTerms());
+          },
           onBack: _back,
           onPrimary: _primary,
+        ),
+        LegalConsentDialog(
+          open: _showConsentModal,
+          isUpdate: SignUpStore.acceptedTermsVersion() != null,
+          onClose: () => setState(() {
+            _showConsentModal = false;
+            _pendingGoogleToken = '';
+          }),
+          onAgree: () {
+            final googleToken = _pendingGoogleToken;
+            setState(() {
+              _showConsentModal = false;
+              _termsAccepted = true;
+              _pendingGoogleToken = '';
+            });
+            if (googleToken.isNotEmpty) {
+              unawaited(_completeGoogleSignIn(googleToken));
+            } else if (_step == 3) {
+              unawaited(_createAccount());
+            }
+          },
         ),
       ],
     ),

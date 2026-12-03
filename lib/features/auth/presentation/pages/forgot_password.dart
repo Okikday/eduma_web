@@ -6,6 +6,7 @@ import 'package:jaspr_router/jaspr_router.dart';
 import 'package:web/web.dart' as web;
 
 import '../../../../core/presentation/eduma_link.dart';
+import '../../../../core/presentation/eduma_toast.dart';
 import '../../logic/auth_actions.dart';
 import '../../logic/auth_link_logic.dart';
 import '../../logic/sign_up_logic.dart';
@@ -103,11 +104,25 @@ class ForgotPasswordPageState extends State<ForgotPasswordPage> {
       _error = null;
     });
     try {
+      final email = _email.trim();
       await AuthActions.resetPassword(
         token: parsedToken,
         newPassword: _newPassword,
+        email: email,
       );
-      if (mounted) edumaNavigate(context, '/sign-in', replace: true);
+      if (mounted) {
+        EdumaToast.success('Password updated. Sign in with your new password.');
+        edumaNavigate(
+          context,
+          Uri(
+            path: '/sign-in',
+            queryParameters: {
+              if (email.isNotEmpty) 'email': email,
+            },
+          ).toString(),
+          replace: true,
+        );
+      }
     } on AuthApiException catch (error) {
       if (mounted) {
         setState(

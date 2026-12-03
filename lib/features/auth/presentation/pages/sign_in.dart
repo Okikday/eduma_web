@@ -5,11 +5,14 @@ import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_router/jaspr_router.dart';
 import 'package:web/web.dart' as web;
 
+import '../../../../core/presentation/eduma_link.dart';
+import '../../../onboarding/data/onboarding_api.dart';
 import '../../data/auth_api.dart' show edumaGoogleSignInConfigured;
 import '../../logic/auth_actions.dart';
 import '../../logic/sign_up_logic.dart';
-import '../../../../core/presentation/eduma_link.dart';
+import '../../logic/sign_up_store.dart';
 import '../widgets/auth_frame.dart';
+import '../widgets/legal_consent_dialog.dart';
 
 class SignInPage extends StatefulComponent {
   const SignInPage({super.key, this.email = ''});
@@ -25,6 +28,9 @@ class SignInPageState extends State<SignInPage> {
   String _password = '';
   bool _passwordVisible = false;
   bool _termsAccepted = false;
+  bool _showConsentModal = false;
+  bool _pendingEmailSubmit = false;
+  String _pendingGoogleToken = '';
   bool _loading = false;
   String? _error;
 
@@ -32,6 +38,7 @@ class SignInPageState extends State<SignInPage> {
   void initState() {
     super.initState();
     _email = component.email;
+    _termsAccepted = SignUpStore.hasAcceptedCurrentTerms();
   }
 
   void _showValidationError(String message, String targetId) {
@@ -54,21 +61,26 @@ class SignInPageState extends State<SignInPage> {
       _showValidationError('Please enter a valid password.', 'auth-password');
       return;
     }
-    if (!_termsAccepted) {
-      _showValidationError(
-        'Please read and agree to the Terms of Service to continue.',
-        'auth-consent',
-      );
+    if (!_termsAccepted && !SignUpStore.hasAcceptedCurrentTerms()) {
+      setState(() {
+        _pendingEmailSubmit = true;
+        _showConsentModal = true;
+      });
       return;
     }
+    unawaited(SignUpStore.acceptCurrentTerms());
 
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      await AuthActions.signIn(email: email, password: _password);
-      if (mounted) edumaNavigate(context, '/main', replace: true);
+      final session = await AuthActions.signIn(email: email, password: _password);
+      await SignUpStore.markSignedInHere();
+      unawaited(SignUpStore.flushPendingPhoto(email: session.email.isNotEmpty ? session.email : email));
+      if (!mounted) return;
+      final needsSetup = !OnboardingApi.currentProfile().isSettled && !SignUpStore.hasDismissedAboutYou();
+      edumaNavigate(context, needsSetup ? '/profileSetup' : '/main', replace: true);
     } on AuthApiException catch (error) {
       if (error.isEmailNotVerified) {
         await AuthActions.acceptPendingSession(error);
@@ -92,10 +104,11 @@ class SignInPageState extends State<SignInPage> {
 
   Future<void> _completeGoogleSignIn(String idToken) async {
     if (idToken.isEmpty || _loading) return;
-    if (!_termsAccepted) {
-      setState(
-        () => _error = 'Please agree to the Terms of Service and acknowledge the Privacy Policy before continuing.',
-      );
+    if (!_termsAccepted && !SignUpStore.hasAcceptedCurrentTerms()) {
+      setState(() {
+        _pendingGoogleToken = idToken;
+        _showConsentModal = true;
+      });
       return;
     }
     if (!edumaGoogleSignInConfigured) {
@@ -105,13 +118,17 @@ class SignInPageState extends State<SignInPage> {
       return;
     }
 
+    unawaited(SignUpStore.acceptCurrentTerms());
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       await AuthActions.googleSignIn(idToken);
-      if (mounted) edumaNavigate(context, '/main', replace: true);
+      await SignUpStore.markSignedInHere();
+      if (!mounted) return;
+      final needsSetup = !OnboardingApi.currentProfile().isSettled && !SignUpStore.hasDismissedAboutYou();
+      edumaNavigate(context, needsSetup ? '/profileSetup' : '/main', replace: true);
     } on AuthApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } finally {
@@ -223,15 +240,18 @@ class SignInPageState extends State<SignInPage> {
             authConsent(
               value: _termsAccepted,
               disabled: _loading,
-              onChanged: (value) => setState(() {
-                _termsAccepted = value;
-                _error = null;
-              }),
+              onChanged: (value) {
+                setState(() {
+                  _termsAccepted = value;
+                  _error = null;
+                });
+                if (value) unawaited(SignUpStore.acceptCurrentTerms());
+              },
             ),
             authSubmitButton(
               'Sign In',
               loading: _loading,
-              enabled: SignUpLogic.validEmail(_email.trim()) && _password.length >= 8 && _termsAccepted,
+              enabled: SignUpLogic.validEmail(_email.trim()) && _password.length >= 8,
             ),
           ],
         ),
@@ -255,6 +275,30 @@ class SignInPageState extends State<SignInPage> {
             ),
           ]),
         ]),
+        LegalConsentDialog(
+          open: _showConsentModal,
+          isUpdate: SignUpStore.acceptedTermsVersion() != null,
+          onClose: () => setState(() {
+            _showConsentModal = false;
+            _pendingEmailSubmit = false;
+            _pendingGoogleToken = '';
+          }),
+          onAgree: () {
+            final submitEmail = _pendingEmailSubmit;
+            final token = _pendingGoogleToken;
+            setState(() {
+              _showConsentModal = false;
+              _termsAccepted = true;
+              _pendingEmailSubmit = false;
+              _pendingGoogleToken = '';
+            });
+            if (token.isNotEmpty) {
+              unawaited(_completeGoogleSignIn(token));
+            } else if (submitEmail) {
+              unawaited(_submit());
+            }
+          },
+        ),
       ],
     ),
   );

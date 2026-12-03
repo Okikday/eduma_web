@@ -43,13 +43,13 @@ Component authDesktopFrame(Component child, {bool signUp = false}) => div(
           div(classes: 'auth-brand-message', [
             h2([.text('Learn, plan and'), br(), .text('study together.')]),
             p([
-              .text('Your notebooks, study spaces and schedule in one calm place, on every device.'),
+              .text('Your study spaces, AI flashcards and schedule in one calm place, on every device.'),
             ]),
             div(classes: 'auth-brand-features', [
               _authBrandFeature(
                 'book',
-                'Curated notebooks',
-                'Modular lessons with progress that follows you.',
+                'AI study tools',
+                'Turn your notes into quizzes, flashcards and clear answers.',
               ),
               _authBrandFeature(
                 'people',
