@@ -90,14 +90,18 @@ Component authHeader({required String title, required String subtitle}) => div(c
 Component authRouteTopBar({
   required String label,
   required VoidCallback onBack,
+  String title = '',
 }) => header(classes: 'auth-route-topbar', [
-  button(
-    classes: 'auth-topbar-button auth-topbar-button--route',
-    type: ButtonType.button,
-    onClick: onBack,
-    attributes: {'aria-label': label},
-    [authIcon('back')],
-  ),
+  div(classes: 'auth-route-topbar__pill', [
+    button(
+      classes: 'auth-topbar-button auth-topbar-button--route',
+      type: ButtonType.button,
+      onClick: onBack,
+      attributes: {'aria-label': label},
+      [authIcon('back')],
+    ),
+    if (title.isNotEmpty) span(classes: 'auth-route-topbar__title', [.text(title)]),
+  ]),
 ]);
 
 Component authField({
@@ -219,11 +223,15 @@ Component authConsent({
   ),
 ]);
 
-Component authDivider({String text = 'Or continue with'}) => div(
-  classes: 'auth-divider',
+Component authDivider({
+  String text = 'Or continue with',
+  Component? trailing,
+}) => div(
+  classes: trailing == null ? 'auth-divider' : 'auth-divider auth-divider--with-trailing',
   [
     span(classes: 'auth-divider__line', []),
     span(classes: 'auth-divider__text', [.text(text)]),
+    if (trailing != null) span(classes: 'auth-divider__trailing', [trailing]),
     span(classes: 'auth-divider__line', []),
   ],
 );
@@ -245,11 +253,50 @@ Component authGoogleButton({
     type: ButtonType.button,
     onClick: onUnavailable,
     attributes: {'aria-label': 'Continue with Google'},
-    [
-      span(classes: 'auth-google-mark', [.text('G')]),
-    ],
+    [_googleLogoMark()],
   );
 }
+
+Component _googleLogoMark() => Component.element(
+  tag: 'svg',
+  classes: 'auth-google-mark-svg',
+  attributes: {
+    'viewBox': '0 0 24 24',
+    'width': '18',
+    'height': '18',
+    'aria-hidden': 'true',
+  },
+  children: [
+    Component.element(
+      tag: 'path',
+      attributes: {
+        'fill': '#4285F4',
+        'd': 'M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3.01h3.86c2.26-2.08 3.56-5.15 3.56-8.83z',
+      },
+    ),
+    Component.element(
+      tag: 'path',
+      attributes: {
+        'fill': '#34A853',
+        'd': 'M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3.01c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.11C3.26 21.3 7.31 24 12 24z',
+      },
+    ),
+    Component.element(
+      tag: 'path',
+      attributes: {
+        'fill': '#FBBC05',
+        'd': 'M5.27 14.28c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.61H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.39l3.98-3.11z',
+      },
+    ),
+    Component.element(
+      tag: 'path',
+      attributes: {
+        'fill': '#EA4335',
+        'd': 'M12 4.76c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.61l3.98 3.11c.95-2.85 3.6-4.96 6.73-4.96z',
+      },
+    ),
+  ],
+);
 
 Component authIcon(String name, {int size = 20}) {
   final icon = switch (name) {
