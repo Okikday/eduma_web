@@ -1,3 +1,5 @@
+import 'dart:math';
+
 enum AiHistoryKind {
   chat,
   quiz,
@@ -31,6 +33,8 @@ class AiHistorySource {
     this.spaceTitle,
     this.pageId,
     this.pageTitle,
+    this.pageType,
+    this.thumbnailUrl,
     this.documentId,
     this.documentTitle,
   });
@@ -40,8 +44,15 @@ class AiHistorySource {
   final String? spaceTitle;
   final String? pageId;
   final String? pageTitle;
+  final String? pageType;
+  final String? thumbnailUrl;
   final String? documentId;
   final String? documentTitle;
+
+  bool get isCanvas {
+    final t = (pageType ?? type).toLowerCase();
+    return t.contains('canvas') || t.contains('dynamic');
+  }
 
   String get groupKey {
     if (spaceId != null && spaceId!.isNotEmpty) return 'space:$spaceId';
@@ -63,6 +74,8 @@ class AiHistorySource {
       spaceTitle: _opt(raw['spaceTitle'] ?? raw['spaceName']),
       pageId: _opt(raw['pageId']),
       pageTitle: _opt(raw['pageTitle']),
+      pageType: _opt(raw['pageType']),
+      thumbnailUrl: _opt(raw['thumbnailUrl'] ?? raw['coverUrl']),
       documentId: _opt(raw['documentId']),
       documentTitle: _opt(raw['documentTitle']),
     );
@@ -97,15 +110,19 @@ class AiHistoryMessage {
 class AiStudyQuestion {
   const AiStudyQuestion({
     required this.prompt,
+    this.id,
     this.options = const [],
     this.answer,
     this.explanation,
+    this.keyPoints = const [],
   });
 
   final String prompt;
+  final String? id;
   final List<String> options;
   final String? answer;
   final String? explanation;
+  final List<String> keyPoints;
 
   static AiStudyQuestion? tryParse(Object? raw) {
     if (raw is! Map) return null;
@@ -118,18 +135,83 @@ class AiStudyQuestion {
           if ('$opt'.trim().isNotEmpty) '$opt'.trim(),
     ];
     final correctIdx = raw['correctIndex'];
-    String? answer = _opt(raw['answer'] ?? raw['back'] ?? raw['correctAnswer']);
+    String? answer = _opt(raw['answer'] ?? raw['back'] ?? raw['correctAnswer'] ?? raw['expected']);
     if (answer == null &&
         correctIdx is num &&
         correctIdx.toInt() >= 0 &&
         correctIdx.toInt() < opts.length) {
       answer = opts[correctIdx.toInt()];
     }
+    final rawKeyPoints = raw['keyPoints'] ?? raw['rubric'];
+    final keyPoints = [
+      if (rawKeyPoints is List)
+        for (final kp in rawKeyPoints)
+          if ('$kp'.trim().isNotEmpty) '$kp'.trim(),
+    ];
     return AiStudyQuestion(
+      id: _opt(raw['id'] ?? raw['_id'] ?? raw['questionId']),
       prompt: prompt,
       options: opts,
       answer: answer,
       explanation: _opt(raw['explanation']),
+      keyPoints: keyPoints,
+    );
+  }
+}
+
+class AiHistoryPageResult {
+  const AiHistoryPageResult({
+    required this.items,
+    required this.hasMore,
+    this.nextCursor,
+  });
+
+  final List<AiHistoryEntry> items;
+  final bool hasMore;
+  final String? nextCursor;
+}
+
+class AiStudyGradeResult {
+  const AiStudyGradeResult({
+    required this.verdict,
+    required this.score,
+    required this.feedback,
+    required this.modelAnswer,
+    this.covered = const [],
+    this.missing = const [],
+  });
+
+  final String verdict;
+  final int score;
+  final String feedback;
+  final String modelAnswer;
+  final List<String> covered;
+  final List<String> missing;
+
+  bool get isCorrect => verdict == 'correct' || score >= 75;
+
+  factory AiStudyGradeResult.fromPayload(
+    Map<String, dynamic> payload, {
+    required String fallbackModelAnswer,
+  }) {
+    final root = payload['data'] is Map ? Map<String, dynamic>.from(payload['data'] as Map) : payload;
+    final rawScore = root['score'];
+    final parsedScore = rawScore is num ? rawScore.round().clamp(0, 100) : (int.tryParse('$rawScore') ?? 50);
+    return AiStudyGradeResult(
+      verdict: '${root['verdict'] ?? (parsedScore >= 75 ? 'correct' : 'partial')}'.trim().toLowerCase(),
+      score: parsedScore,
+      feedback: _opt(root['feedback']) ?? 'Answer checked.',
+      modelAnswer: _opt(root['modelAnswer']) ?? fallbackModelAnswer,
+      covered: [
+        if (root['covered'] is List)
+          for (final item in root['covered'] as List)
+            if ('$item'.trim().isNotEmpty) '$item'.trim(),
+      ],
+      missing: [
+        if (root['missing'] is List)
+          for (final item in root['missing'] as List)
+            if ('$item'.trim().isNotEmpty) '$item'.trim(),
+      ],
     );
   }
 }
@@ -162,6 +244,25 @@ class AiHistoryEntry {
   final List<AiStudyQuestion> questions;
   final String? statsLabel;
   final bool deleted;
+
+  AiHistoryEntry copyWith({
+    String? title,
+    List<AiHistoryMessage>? messages,
+    List<AiStudyQuestion>? questions,
+  }) => AiHistoryEntry(
+    id: id,
+    kind: kind,
+    title: title ?? this.title,
+    source: source,
+    updatedAt: updatedAt,
+    createdAt: createdAt,
+    preview: preview,
+    isPreviewFromUser: isPreviewFromUser,
+    messages: messages ?? this.messages,
+    questions: questions ?? this.questions,
+    statsLabel: statsLabel,
+    deleted: deleted,
+  );
 
   String get displayTitle {
     final t = title.trim();
@@ -311,3 +412,80 @@ DateTime? _parseTime(Object? raw) => switch (raw) {
   String s => DateTime.tryParse(s),
   _ => null,
 };
+
+abstract final class AiStudyGradeLogic {
+  static AiStudyGradeResult gradeLocally({
+    required String answer,
+    required String expected,
+    List<String> keyPoints = const [],
+  }) {
+    final normalizedAnswer = _normalize(answer);
+    if (normalizedAnswer.isEmpty) {
+      return AiStudyGradeResult(
+        verdict: 'needs_work',
+        score: 0,
+        feedback: 'Write an answer first, then check it against the model answer.',
+        modelAnswer: expected,
+        missing: keyPoints,
+      );
+    }
+
+    final covered = <String>[];
+    final missing = <String>[];
+
+    if (keyPoints.isNotEmpty) {
+      for (final point in keyPoints) {
+        final tokens = _significantTokens(point);
+        if (tokens.isEmpty) continue;
+        final hits = tokens.where(normalizedAnswer.contains).length;
+        if (hits >= max(1, (tokens.length * 0.5).ceil())) {
+          covered.add(point);
+        } else {
+          missing.add(point);
+        }
+      }
+    } else {
+      final expectedTokens = _significantTokens(expected);
+      final answerTokens = _significantTokens(answer).toSet();
+      final matched = expectedTokens.where(answerTokens.contains).length;
+      final pct = expectedTokens.isEmpty ? 50 : ((matched / expectedTokens.length) * 100).round();
+      final score = pct.clamp(0, 100);
+      final verdict = score >= 75 ? 'correct' : (score >= 40 ? 'partial' : 'needs_work');
+      return AiStudyGradeResult(
+        verdict: verdict,
+        score: score,
+        feedback: switch (verdict) {
+          'correct' => 'Solid answer! You captured the core concepts.',
+          'partial' => 'Good start, though a few key details from the model answer are missing.',
+          _ => 'Compare your response with the model answer below and try again.',
+        },
+        modelAnswer: expected,
+      );
+    }
+
+    final total = covered.length + missing.length;
+    final score = total == 0 ? 50 : ((covered.length / total) * 100).round().clamp(0, 100);
+    final verdict = score >= 75 ? 'correct' : (score >= 40 ? 'partial' : 'needs_work');
+    return AiStudyGradeResult(
+      verdict: verdict,
+      score: score,
+      feedback: switch (verdict) {
+        'correct' => 'Strong answer covering all key points.',
+        'partial' => 'You covered ${covered.length} of $total key points.',
+        _ => 'Review the missing points below and compare with the model answer.',
+      },
+      modelAnswer: expected,
+      covered: covered,
+      missing: missing,
+    );
+  }
+
+  static String _normalize(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9\s]'), ' ').trim();
+
+  static const _stopWords = {'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'her', 'was', 'one', 'our', 'out', 'has', 'had', 'its', 'with', 'that', 'this', 'from'};
+
+  static List<String> _significantTokens(String s) => [
+    for (final word in _normalize(s).split(RegExp(r'\s+')))
+      if (word.length >= 3 && !_stopWords.contains(word)) word,
+  ];
+}

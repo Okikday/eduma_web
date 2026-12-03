@@ -4,10 +4,12 @@ import '../../../../core/presentation/eduma_link.dart';
 import '../../../../core/presentation/flutter_embedded_page.dart';
 import '../../../main/presentation/pages/main_home.dart';
 
-/// `/assistantChat`: Home with a new AI chat open over it (the rail's AI
-/// button opens the same chat over whichever screen is showing).
+/// `/assistantChat` / `/assistantNewChat`: Home with the AI assistant overlay
+/// open over it (optionally resuming `conversationId`).
 class AssistantChatPage extends StatefulComponent {
-  const AssistantChatPage({super.key});
+  const AssistantChatPage({this.conversationId, super.key});
+
+  final String? conversationId;
 
   @override
   State<AssistantChatPage> createState() => _AssistantChatPageState();
@@ -21,6 +23,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       if (!mounted) return;
       openAiChatOverlay(
         context,
+        conversationId: component.conversationId,
         onClosed: () {
           if (mounted) edumaNavigate(context, '/main', replace: true);
         },

@@ -359,5 +359,240 @@
 .ai-history__md-table tr:last-child td {
   border-bottom: 0;
 }
+
+
+/* ── AI History Filter Chips, Study Players & Rename Dialog ────────────────── */
+.ai-history__filter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.ai-history__chip {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--eduma-border);
+  background: var(--eduma-surface);
+  color: var(--eduma-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-history__chip.is-active {
+  background: var(--eduma-primary);
+  border-color: var(--eduma-primary);
+  color: #fff;
+}
+
+.ai-history__leading-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 14px;
+}
+
+.eduma-study-player {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.eduma-study-player__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.eduma-study-player__score {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--eduma-text-secondary);
+}
+
+.eduma-study-quiz__options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.eduma-study-quiz__opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--eduma-border);
+  background: var(--eduma-surface);
+  color: var(--eduma-text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.eduma-study-quiz__opt.is-correct {
+  border-color: var(--eduma-accent-green, #16a34a);
+  background: rgb(22 163 74 / 10%);
+  color: var(--eduma-accent-green, #16a34a);
+  font-weight: 600;
+}
+
+.eduma-study-quiz__opt.is-wrong {
+  border-color: var(--eduma-danger, #dc2626);
+  background: rgb(220 38 38 / 10%);
+  color: var(--eduma-danger, #dc2626);
+}
+
+.eduma-study-quiz__opt.is-dim {
+  opacity: 0.7;
+}
+
+.eduma-study-flash__card {
+  width: 100%;
+  min-height: 220px;
+  padding: 24px;
+  border-radius: 20px;
+  border: 1px solid var(--eduma-card-border);
+  background: var(--eduma-surface-subtle);
+  color: var(--eduma-text);
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.eduma-study-flash__card.is-flipped {
+  background: var(--eduma-primary-soft);
+  border-color: var(--eduma-primary);
+}
+
+.eduma-study-flash__side {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--eduma-text-muted);
+}
+
+.eduma-study-flash__text {
+  font-size: 17px;
+  font-weight: 600;
   line-height: 1.45;
+}
+
+.eduma-study-flash__note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--eduma-text-secondary);
+}
+
+.eduma-study-flash__controls,
+.eduma-study-flash__grade-btns {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.eduma-study-flash__btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--eduma-border);
+  background: var(--eduma-surface);
+  color: var(--eduma-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.eduma-study-flash__btn.is-known {
+  background: var(--eduma-accent-green, #16a34a);
+  border-color: var(--eduma-accent-green, #16a34a);
+  color: #fff;
+}
+
+.eduma-study-flash__complete {
+  padding: 28px 20px;
+  border-radius: 18px;
+  background: var(--eduma-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.eduma-study-flash__complete-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.eduma-study-written__input {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--eduma-border);
+  background: var(--eduma-surface);
+  color: var(--eduma-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.eduma-study-written__actions {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.eduma-study-written__result {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--eduma-surface-subtle);
+  border: 1px solid var(--eduma-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eduma-study-written__result.is-correct {
+  border-color: var(--eduma-accent-green, #16a34a);
+}
+
+.eduma-study-written__verdict {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.eduma-study-written__points {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.eduma-study-written__points.is-covered {
+  color: var(--eduma-accent-green, #16a34a);
+}
+
+.eduma-study-written__points.is-missing {
+  color: var(--eduma-accent-amber, #d97706);
 }
