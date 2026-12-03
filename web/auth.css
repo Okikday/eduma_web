@@ -1142,19 +1142,28 @@ a {
     overflow: clip;
     border-radius: 28px;
     background:
-      radial-gradient(circle at 18% 22%, rgb(83 117 246 / 55%) 0%, rgb(83 117 246 / 0%) 55%),
-      radial-gradient(circle at 82% 30%, rgb(139 92 246 / 55%) 0%, rgb(139 92 246 / 0%) 55%),
-      radial-gradient(circle at 55% 85%, rgb(157 215 251 / 55%) 0%, rgb(157 215 251 / 0%) 55%),
-      linear-gradient(135deg, #3f3d82 0%, var(--eduma-primary) 45%, var(--eduma-deep-blue) 100%);
+      radial-gradient(circle 460px at 28% 22%, rgb(83 117 246 / 55%) 0%, rgb(83 117 246 / 0%) 100%),
+      radial-gradient(circle 460px at 76% 40%, rgb(139 92 246 / 55%) 0%, rgb(139 92 246 / 0%) 100%),
+      radial-gradient(circle 460px at 48% 73%, rgb(157 215 251 / 55%) 0%, rgb(157 215 251 / 0%) 100%),
+      linear-gradient(135deg, #3f3d82 0%, #4b24d2 45%, #14143e 100%);
     color: #fff;
+  }
+
+  .auth-brand-dust {
+    position: absolute;
+    inset: 0;
+    background: url("assets/images/dust_pattern.webp") repeat;
+    opacity: 0.14;
+    mix-blend-mode: screen;
+    pointer-events: none;
   }
 
   .auth-brand-art {
     position: absolute;
     inset-block-start: -24px;
     inset-inline-end: -36px;
-    width: min(420px, 52%);
-    aspect-ratio: 1;
+    width: 420px;
+    height: 420px;
     background: url("assets/images/book_sparkle_bg.webp") center / contain no-repeat;
     opacity: 0.55;
     pointer-events: none;
