@@ -500,8 +500,31 @@
   color: rgb(255 255 255 / 78%);
 }
 
-.eduma-profile__mobile-card .eduma-profile__stat-divider {
-  background: rgb(255 255 255 / 18%);
+.eduma-profile__mobile-card .eduma-profile__stat-divider,
+.eduma-profile__hero-details .eduma-profile__stat-divider {
+  background: rgb(255 255 255 / 20%);
+}
+
+.eduma-profile__hero-details .eduma-profile__stats {
+  width: auto;
+  justify-content: flex-start;
+  gap: 18px;
+  padding: 14px 0 0;
+}
+
+.eduma-profile__hero-details .eduma-profile__stat-card {
+  flex: 0 0 auto;
+  align-items: flex-start;
+  padding: 0;
+  text-align: left;
+}
+
+.eduma-profile__hero-details .eduma-profile__stat-card strong {
+  color: #ffffff;
+}
+
+.eduma-profile__hero-details .eduma-profile__stat-label {
+  color: rgb(255 255 255 / 78%);
 }
 
 /* ── Stats Capsule (`ProfileStatsRow`) ──────────────────────────────────── */
@@ -1251,8 +1274,9 @@
 }
 
 .eduma-premium__card.eduma-premium__summary-card {
-  gap: 6px;
-  margin-bottom: 16px;
+  gap: 4px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
 }
 
 .eduma-premium__eyebrow,
@@ -1266,20 +1290,21 @@
 }
 
 .eduma-premium__eyebrow-section {
-  margin: 18px 2px 8px;
+  margin: 14px 2px 6px;
 }
 
 .eduma-premium__section-label {
   display: block;
-  margin: 6px 2px 8px;
+  margin: 4px 2px 6px;
   font-size: 13px;
   font-weight: 600;
   color: var(--eduma-text-secondary);
 }
 
 .eduma-premium__summary-name {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
   color: var(--eduma-text);
 }
 
@@ -1287,7 +1312,8 @@
   flex-direction: row;
   align-items: center;
   gap: 12px;
-  margin-bottom: 14px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
 }
 
 .eduma-premium__ai-icon {
@@ -1354,7 +1380,7 @@
 .eduma-premium__interval-bar {
   display: inline-flex;
   gap: 8px;
-  margin: 18px 0 14px;
+  margin: 14px 0 12px;
 }
 
 .eduma-premium__grid {
