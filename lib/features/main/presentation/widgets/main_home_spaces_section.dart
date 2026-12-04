@@ -25,7 +25,7 @@ Component mainHomeSpacesSection({
 }) {
   final searching = query.trim().isNotEmpty;
   return section(
-    classes: 'main-home__spaces',
+    classes: searching ? 'main-home__spaces is-searching' : 'main-home__spaces',
     attributes: {'aria-label': searching ? 'Search results' : 'All spaces'},
     [
       div(classes: 'main-home__section-heading', [

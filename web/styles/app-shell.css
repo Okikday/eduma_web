@@ -1976,7 +1976,7 @@
     order: 1;
     position: static;
     width: 100%;
-    max-width: 640px;
+    max-width: none;
     margin: 0;
     padding: 0;
     background: transparent;
@@ -1998,7 +1998,8 @@
 
   .main-home__recent .main-home__section-heading,
   .main-home__pinned .main-home__section-heading {
-    padding: 0 6px;
+    padding: 0;
+    margin-inline: 0;
   }
 
   .main-home__pinned {
@@ -2017,7 +2018,7 @@
   .main-home__pinned-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-    gap: 14px;
+    gap: 12px;
     padding: 0;
     overflow: visible;
   }
@@ -2070,7 +2071,7 @@
 
   .main-home__spaces {
     order: 3;
-    margin-top: 28px;
+    margin-top: 0;
   }
 
   .main-home__mobile-see-all {
@@ -2078,8 +2079,8 @@
   }
 
   .main-home__space-list {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
 
   .main-home__space-list--grid {
@@ -2087,8 +2088,12 @@
     gap: 14px;
   }
 
-  .main-home__load-more {
+  .main-home__pinned-toggle {
     order: 4;
+  }
+
+  .main-home__load-more {
+    order: 5;
   }
 
   @container home-center (max-width: 879.9px) {
@@ -2119,6 +2124,53 @@
       .main-home__pinned-item:nth-child(n + 3) {
       display: none;
     }
+  }
+}
+
+@media (min-width: 1024px) {
+  .main-home__recent {
+    display: none;
+  }
+
+  .main-home__highlights,
+  .main-home__highlights:has(.main-home__recent):has(.main-home__pinned) {
+    display: block;
+    margin: 0 0 20px;
+  }
+
+  .main-home__highlights:has(.main-home__recent) .main-home__pinned,
+  .main-home__pinned {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .main-home__highlights:has(.main-home__recent) .main-home__pinned-list,
+  .main-home__pinned-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .main-home__highlights:has(.main-home__recent) .main-home__pinned-item:nth-child(n + 3) {
+    display: block;
+  }
+
+  .main-home__pinned-item {
+    width: 100%;
+    min-width: 0;
+    height: 82px;
+  }
+
+  .main-home__pinned-card {
+    border: 1px solid var(--eduma-card-border);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--eduma-primary) 5%, var(--eduma-surface));
+    box-shadow: var(--eduma-card-shadow);
+    color: var(--eduma-text);
+    padding: 10px 14px;
   }
 }
 

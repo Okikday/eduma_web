@@ -2,6 +2,12 @@
   margin-top: 8px;
 }
 
+@media (max-width: 839px) {
+  .main-home__spaces:not(.is-searching) > .main-home__section-heading {
+    display: none;
+  }
+}
+
 .main-home__space-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
