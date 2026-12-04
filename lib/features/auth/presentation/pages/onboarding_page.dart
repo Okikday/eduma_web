@@ -1,29 +1,25 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
-import '../../../../core/presentation/eduma_icons.dart';
 import '../../../../core/presentation/eduma_link.dart';
 import '../../logic/sign_up_store.dart';
+import '../widgets/auth_frame.dart';
+import '../widgets/onboarding_scenes.dart';
 
 class _OnboardingSlide {
   const _OnboardingSlide({
-    required this.titleLead,
+    required this.title,
     required this.accent,
-    required this.titleTail,
     required this.line,
-    required this.toneClass,
-    required this.scene,
+    required this.tone,
   });
 
-  final String titleLead;
+  final String title;
   final String accent;
-  final String titleTail;
   final String line;
-  final String toneClass;
-  final String scene;
+  final String tone;
 }
 
-/// First-run 3-slide welcome story matching `OnboardingView` in `../eduma`.
 class OnboardingPage extends StatefulComponent {
   const OnboardingPage({super.key});
 
@@ -32,47 +28,41 @@ class OnboardingPage extends StatefulComponent {
 }
 
 class _OnboardingPageState extends State<OnboardingPage> {
-  static const _slides = [
+  static const List<_OnboardingSlide> _slides = [
     _OnboardingSlide(
-      titleLead: 'All your study,\n',
+      title: 'All your study,\none calm space',
       accent: 'one calm space',
-      titleTail: '',
       line: 'Notes, files and courses, side by side.',
-      toneClass: 'onboarding-stage--bubble',
-      scene: 'space',
+      tone: 'bubble',
     ),
     _OnboardingSlide(
-      titleLead: 'Learn ',
+      title: 'Learn together,\nnot alone',
       accent: 'together',
-      titleTail: ',\nnot alone',
       line: 'Share your space with classmates.',
-      toneClass: 'onboarding-stage--mint',
-      scene: 'together',
+      tone: 'mint',
     ),
     _OnboardingSlide(
-      titleLead: 'Help that knows\n',
+      title: 'Help that knows\nyour notes',
       accent: 'your notes',
-      titleTail: '',
       line: 'Ask anything, get flashcards back.',
-      toneClass: 'onboarding-stage--lilac',
-      scene: 'assistant',
+      tone: 'lilac',
     ),
   ];
 
   int _index = 0;
 
-  bool get _isLast => _index == _slides.length - 1;
-
-  void _next() {
-    if (!_isLast) {
-      setState(() => _index++);
-      return;
-    }
-    _complete('/sign-in');
+  void _goTo(int next) {
+    final clamped = next.clamp(0, _slides.length - 1);
+    if (clamped == _index) return;
+    setState(() => _index = clamped);
   }
 
-  void _prev() {
-    if (_index > 0) setState(() => _index--);
+  void _next() {
+    if (_index < _slides.length - 1) {
+      setState(() => _index += 1);
+    } else {
+      _complete('/sign-in');
+    }
   }
 
   void _complete(String target) {
@@ -83,128 +73,101 @@ class _OnboardingPageState extends State<OnboardingPage> {
   @override
   Component build(BuildContext context) {
     final slide = _slides[_index];
+    final isLast = _index == _slides.length - 1;
+    final at = slide.title.indexOf(slide.accent);
+    final before = at < 0 ? slide.title : slide.title.substring(0, at);
+    final after = at < 0 ? '' : slide.title.substring(at + slide.accent.length);
 
-    return main_(
-      classes: 'onboarding-page',
-      attributes: {'tabindex': '0'},
-      events: {
-        'keydown': (event) {
-          final dynamic e = event;
-          final key = e.key?.toString() ?? '';
-          if (key == 'ArrowRight') {
-            _next();
-          } else if (key == 'ArrowLeft') {
-            _prev();
-          }
+    return authDesktopFrame(
+      main_(
+        classes: 'onboarding-page onb-tone--${slide.tone}',
+        attributes: {'tabindex': '0'},
+        events: {
+          'keydown': (event) {
+            final key = (event as dynamic).key as String?;
+            if (key == 'ArrowRight') {
+              _next();
+            } else if (key == 'ArrowLeft') {
+              _goTo(_index - 1);
+            }
+          },
         },
-      },
-      [
-        div(classes: 'onboarding-shell', [
-          section(classes: 'onboarding-stage ${slide.toneClass}', [
-            header(classes: 'onboarding-topbar', [
-              div(classes: 'onboarding-brand', [
-                img(src: 'assets/logo/logo.png', alt: ''),
-                span([.text('Eduma')]),
-              ]),
-              if (!_isLast)
-                button(
-                  type: ButtonType.button,
-                  classes: 'onboarding-skip',
-                  onClick: () => _complete('/sign-in'),
-                  [.text('Skip')],
-                ),
+        [
+          div(
+            classes: 'onboarding-stage',
+            attributes: {'aria-hidden': 'true'},
+            [
+              div(classes: 'onboarding-stage__halftone', []),
+              logoFacetsSvg(classes: 'onboarding-stage__facets'),
+            ],
+          ),
+          div(classes: 'onboarding-slide-layer', [
+            div(classes: 'onboarding-hero-wrap', [
+              onboardingSceneWidget(_index),
             ]),
-            div(classes: 'onboarding-scene', [_buildScene(slide.scene)]),
-            if (_index > 0)
-              button(
-                type: ButtonType.button,
-                classes: 'onboarding-arrow onboarding-arrow--prev',
-                attributes: {'aria-label': 'Previous slide'},
-                onClick: _prev,
-                [edumaIcon(EdumaIcons.arrowLeft, size: 18)],
-              ),
-            if (!_isLast)
-              button(
-                type: ButtonType.button,
-                classes: 'onboarding-arrow onboarding-arrow--next',
-                attributes: {'aria-label': 'Next slide'},
-                onClick: _next,
-                [edumaIcon(EdumaIcons.chevronRight, size: 18)],
-              ),
+            div(classes: 'onboarding-copy', [
+              h1(classes: 'onboarding-title', [
+                .text(before),
+                if (at >= 0)
+                  span(classes: 'onboarding-title__accent', [.text(slide.accent)]),
+                .text(after),
+              ]),
+              p(classes: 'onboarding-line', [.text(slide.line)]),
+            ]),
           ]),
-          div(classes: 'onboarding-body', [
-            div(classes: 'onboarding-dots', [
+          header(classes: 'onboarding-topbar', [
+            div(classes: 'onboarding-brand', [
+              edumaLogoMarkSvg(size: 22, classes: 'onboarding-brand__logo'),
+              span(classes: 'onboarding-brand__name', [.text('Eduma')]),
+            ]),
+            button(
+              classes: isLast ? 'onboarding-skip onboarding-skip--hidden' : 'onboarding-skip',
+              type: ButtonType.button,
+              disabled: isLast,
+              onClick: () => _complete('/sign-in'),
+              [.text('Skip')],
+            ),
+          ]),
+          div(
+            classes: 'onboarding-dots',
+            attributes: {
+              'role': 'tablist',
+              'aria-label': 'Onboarding slides',
+            },
+            [
               for (var i = 0; i < _slides.length; i++)
                 button(
-                  type: ButtonType.button,
                   classes: i == _index ? 'onboarding-dot onboarding-dot--active' : 'onboarding-dot',
-                  attributes: {'aria-label': 'Slide ${i + 1}'},
-                  onClick: () => setState(() => _index = i),
+                  type: ButtonType.button,
+                  onClick: () => _goTo(i),
+                  attributes: {
+                    'role': 'tab',
+                    'aria-selected': i == _index ? 'true' : 'false',
+                    'aria-label': 'Slide ${i + 1} of ${_slides.length}',
+                  },
                   [],
                 ),
-            ]),
-            h1(classes: 'onboarding-title', [
-              .text(slide.titleLead),
-              span(classes: 'onboarding-title__accent', [.text(slide.accent)]),
-              if (slide.titleTail.isNotEmpty) .text(slide.titleTail),
-            ]),
-            p(classes: 'onboarding-line', [.text(slide.line)]),
-            div(classes: 'onboarding-actions', [
+            ],
+          ),
+          div(classes: 'onboarding-bottom', [
+            button(
+              classes: 'auth-submit onboarding-cta',
+              type: ButtonType.button,
+              onClick: _next,
+              [.text(isLast ? 'Sign in' : 'Continue')],
+            ),
+            div(classes: 'onboarding-create-row', [
+              span(classes: 'onboarding-create-muted', [.text('New to Eduma?')]),
               button(
+                classes: 'onboarding-inline-link',
                 type: ButtonType.button,
-                classes: 'auth-submit onboarding-cta',
-                onClick: _next,
-                [.text(_isLast ? 'Sign in' : 'Continue')],
+                onClick: () => _complete('/sign-up'),
+                [.text('Create an account')],
               ),
-              p(classes: 'auth-switch onboarding-signup-row', [
-                .text('New to Eduma? '),
-                button(
-                  type: ButtonType.button,
-                  classes: 'onboarding-inline-link',
-                  onClick: () => _complete('/signup'),
-                  [.text('Create an account')],
-                ),
-              ]),
             ]),
           ]),
-        ]),
-      ],
+        ],
+      ),
     );
   }
-
-  Component _buildScene(String scene) => switch (scene) {
-    'space' => div(classes: 'onboarding-cards onboarding-cards--space', [
-      div(classes: 'onboarding-toon-card onboarding-toon-card--back', [
-        span(classes: 'onboarding-toon-chip', [edumaIcon(EdumaIcons.note2, size: 16), .text('BIO 201')]),
-        div(classes: 'onboarding-toon-lines', [span([]), span([])]),
-      ]),
-      div(classes: 'onboarding-toon-card onboarding-toon-card--front', [
-        div(classes: 'onboarding-toon-badge', [edumaIcon(EdumaIcons.book1, size: 22)]),
-        strong([.text('Cell Biology Space')]),
-        span([.text('4 notes · 2 PDFs · Canvas')]),
-      ]),
-    ]),
-    'together' => div(classes: 'onboarding-cards onboarding-cards--together', [
-      div(classes: 'onboarding-toon-card onboarding-toon-card--front', [
-        div(classes: 'onboarding-toon-avatars', [
-          span([.text('A')]),
-          span([.text('T')]),
-          span([.text('K')]),
-        ]),
-        strong([.text('CSC 301 Study Group')]),
-        span([.text('Live edits · Shared deadline')]),
-      ]),
-    ]),
-    _ => div(classes: 'onboarding-cards onboarding-cards--assistant', [
-      div(classes: 'onboarding-toon-card onboarding-toon-card--back', [
-        span(classes: 'onboarding-toon-chip', [edumaIcon(EdumaIcons.flash, size: 16), .text('Quiz ready')]),
-        strong([.text('Which enzyme unwinds DNA?')]),
-      ]),
-      div(classes: 'onboarding-toon-card onboarding-toon-card--front', [
-        div(classes: 'onboarding-toon-badge', [edumaIcon(EdumaIcons.flash, size: 22)]),
-        strong([.text('Ask Eduma AI')]),
-        span([.text('Turns your notes into flashcards')]),
-      ]),
-    ]),
-  };
 }

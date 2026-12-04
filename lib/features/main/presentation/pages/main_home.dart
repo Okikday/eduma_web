@@ -165,7 +165,11 @@ class MainHomePageState extends State<MainHomePage> {
           _recentAiChatsError = null;
           _hasMore = false;
         });
-        edumaNavigate(context, '/sign-in', replace: true);
+        edumaNavigate(
+          context,
+          SignUpStore.hasSeenOnboarding() ? '/sign-in' : '/onboarding',
+          replace: true,
+        );
         return;
       }
       if (session.accessToken.isEmpty) {
