@@ -201,7 +201,7 @@ Component _timelineEventCard({
     .space => EdumaIcons.people,
     .other => EdumaIcons.calendar,
   };
-  final timeRange = '${formatShortClock(event.startTime)} - ${formatShortClock(event.endTime)}';
+  final timeRange = '${formatPaddedClock(event.startTime)} – ${formatPaddedClock(event.endTime)}';
   final recurring = event.recurrence?.isRecurring ?? false;
 
   return div(

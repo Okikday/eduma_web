@@ -19,7 +19,9 @@ Component libraryRecentsStrip({
   required VoidCallback onSeeAll,
 }) {
   if (recents.isEmpty) return div([]);
-  return section(classes: 'eduma-library__section', [
+  return section(
+    classes: searching ? 'eduma-library__section' : 'eduma-library__section eduma-library__recents-section',
+    [
     div(classes: 'eduma-library__section-head', [
       h2([.text(searching ? 'In your recents' : 'Recents')]),
       button(
@@ -145,30 +147,30 @@ Component _shelfCard({
     onClick: onTap,
     [
       div(classes: 'eduma-library__shelf-covers', [
-        if (thumbUrls.isNotEmpty)
-          img(
-            src: thumbUrls.first,
-            alt: '',
-            attributes: {'loading': 'lazy', 'aria-hidden': 'true', 'style': 'opacity: 0;'},
-            events: {
-              'load': (event) {
-                final target = event.currentTarget;
-                if (target != null && target.isA<web.HTMLElement>()) {
-                  (target as web.HTMLElement).style.opacity = '1';
-                }
+        span(classes: 'eduma-library__shelf-sheet eduma-library__shelf-sheet--back', attributes: {'aria-hidden': 'true'}, []),
+        span(classes: 'eduma-library__shelf-sheet eduma-library__shelf-sheet--mid', attributes: {'aria-hidden': 'true'}, []),
+        span(classes: 'eduma-library__shelf-sheet eduma-library__shelf-sheet--front', [
+          if (thumbUrls.isNotEmpty)
+            img(
+              src: thumbUrls.first,
+              alt: '',
+              attributes: {'loading': 'lazy', 'aria-hidden': 'true', 'style': 'opacity: 0;'},
+              events: {
+                'load': (event) {
+                  final target = event.currentTarget;
+                  if (target != null && target.isA<web.HTMLElement>()) {
+                    (target as web.HTMLElement).style.opacity = '1';
+                  }
+                },
+                'error': (event) {
+                  final target = event.currentTarget;
+                  if (target != null && target.isA<web.HTMLElement>()) {
+                    (target as web.HTMLElement).style.display = 'none';
+                  }
+                },
               },
-              'error': (event) {
-                final target = event.currentTarget;
-                if (target != null && target.isA<web.HTMLElement>()) {
-                  (target as web.HTMLElement).style.display = 'none';
-                }
-              },
-            },
-          )
-        else
-          span(classes: 'eduma-library__shelf-covers-empty', [
-            edumaIcon(EdumaIcons.folderOpen, size: 18),
-          ]),
+            ),
+        ]),
       ]),
       div(classes: 'eduma-library__shelf-copy', [
         if (isCollection) span(classes: 'eduma-library__shelf-badge', [.text('COLLECTION')]),

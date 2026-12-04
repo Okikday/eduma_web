@@ -429,10 +429,18 @@
 }
 
 .eduma-cal-mobile-month-picker__text {
-  font-size: 19px;
+  font-size: 17.5px;
   font-weight: 700;
   letter-spacing: -0.3px;
   color: var(--eduma-text);
+  white-space: nowrap;
+}
+
+.eduma-cal-mobile-head .eduma-cal-near-dot {
+  width: 7px;
+  height: 7px;
+  background: #ef4444;
+  box-shadow: none;
 }
 
 .eduma-cal-mobile-month-picker__chevron {
@@ -528,7 +536,8 @@
 }
 
 .eduma-cal-strip-day.is-studied:not(.is-selected) {
-  background: color-mix(in srgb, var(--eduma-gold) 14%, var(--eduma-surface));
+  background: color-mix(in srgb, var(--eduma-gold) 15%, var(--eduma-surface));
+  border-color: color-mix(in srgb, var(--eduma-gold) 36%, transparent);
 }
 
 .eduma-cal-strip-day.is-missed:not(.is-selected) {

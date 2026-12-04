@@ -253,6 +253,7 @@ Component _daySessionPreview({
 Component calendarMobileMiniHeader({
   required DateTime selectedDate,
   required Map<String, List<CalendarEvent>> eventsByDay,
+  Map<String, String> streakStateByDay = const {},
   required bool hasNearEvent,
   required ({String summary, DateTime date, bool hasNearEvent})? upcoming,
   required ValueChanged<DateTime> onSelectDate,
@@ -308,6 +309,7 @@ Component calendarMobileMiniHeader({
             isSelected: calendarDayKey(day) == selectedKey,
             isToday: calendarDayKey(day) == todayKey,
             hasTasks: (eventsByDay[calendarDayKey(day)] ?? const []).isNotEmpty,
+            streakState: streakStateByDay[calendarDayKey(day)],
             onTap: () => onSelectDate(day),
           ),
       ]),
@@ -320,6 +322,7 @@ Component _weekStripDayButton({
   required bool isSelected,
   required bool isToday,
   required bool hasTasks,
+  String? streakState,
   required VoidCallback onTap,
 }) {
   final classes = [
@@ -327,6 +330,8 @@ Component _weekStripDayButton({
     if (isSelected) 'is-selected',
     if (isToday) 'is-today',
     if (hasTasks) 'has-tasks',
+    if (streakState == 'studied') 'is-studied',
+    if (streakState == 'missed') 'is-missed',
   ].join(' ');
   return button(
     classes: classes,

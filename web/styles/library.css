@@ -4,6 +4,14 @@
   display: none;
 }
 
+.eduma-library__desktop-only {
+  display: none;
+}
+
+.eduma-app-shell--library .main-home__icon-link {
+  display: none;
+}
+
 .eduma-library__mobile-search {
   display: flex;
   width: 100%;
@@ -12,6 +20,14 @@
 }
 
 @media (min-width: 840px) {
+  .eduma-library__desktop-only {
+    display: inline-grid;
+  }
+
+  .eduma-library__recents-section {
+    display: none;
+  }
+
   .eduma-library__header-search {
     display: inline-flex;
     align-items: center;
@@ -107,10 +123,10 @@
   align-items: center;
   gap: 12px;
   flex: 0 0 236px;
-  height: 74px;
-  padding: 10px 12px;
+  height: 72px;
+  padding: 10px 14px;
   border: none;
-  border-radius: 20px;
+  border-radius: 16px;
   background: linear-gradient(135deg,
       var(--shelf-start, #4b24d2) 0%,
       var(--shelf-end, #7091fc) 100%);
@@ -127,18 +143,48 @@
 }
 
 .eduma-library__shelf-covers {
-  width: 40px;
-  height: 52px;
+  position: relative;
+  width: 46px;
+  height: 48px;
   flex: none;
-  border-radius: 7px;
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 55%);
-  background: rgb(255 255 255 / 16%);
-  display: grid;
-  place-items: center;
 }
 
-.eduma-library__shelf-covers img {
+.eduma-library__shelf-sheet {
+  position: absolute;
+  border-radius: 7px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 2px 5px rgb(16 24 40 / 12%);
+  overflow: hidden;
+}
+
+.eduma-library__shelf-sheet--back {
+  left: 9px;
+  top: 4px;
+  width: 30px;
+  height: 38px;
+  opacity: 0.45;
+  transform: rotate(7deg);
+}
+
+.eduma-library__shelf-sheet--mid {
+  left: 5px;
+  top: 2px;
+  width: 32px;
+  height: 42px;
+  opacity: 0.72;
+  transform: rotate(3deg);
+}
+
+.eduma-library__shelf-sheet--front {
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 46px;
+  background: #ffffff;
+}
+
+.eduma-library__shelf-sheet--front img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -240,6 +286,17 @@
   overflow-x: auto;
   padding-bottom: 2px;
   scrollbar-width: none;
+}
+
+.eduma-library__filter-chips .eduma-pill-button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.eduma-library__filter-chips .eduma-pill-button.is-active {
+  background: var(--eduma-primary);
+  border-color: var(--eduma-primary);
+  color: #ffffff;
 }
 
 .eduma-library__sort-trigger {

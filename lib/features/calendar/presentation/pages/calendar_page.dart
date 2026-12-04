@@ -14,6 +14,7 @@ import '../../../main/presentation/widgets/app_tab_shell.dart';
 import '../../../main/presentation/widgets/main_home_navigation.dart';
 import '../../../main/presentation/widgets/main_home_notices.dart';
 import '../../../notifications/data/notifications_api.dart';
+import '../../../streak/data/streak_api.dart';
 import '../../logic/calendar_actions.dart';
 import '../widgets/calendar_create_dialog.dart';
 import '../widgets/calendar_day_agenda.dart';
@@ -95,6 +96,7 @@ class _CalendarPageState extends State<CalendarPage> {
       await Future.wait([
         _loadMonth(_visibleMonth),
         _loadUnread(),
+        _loadStreakDays(),
       ]);
     } on AuthApiException catch (error) {
       if (!mounted) return;
@@ -116,6 +118,15 @@ class _CalendarPageState extends State<CalendarPage> {
     final unread = await NotificationsApi.instance.loadUnreadCount();
     if (!mounted) return;
     setState(() => _unreadNotifications = unread);
+  }
+
+  Future<void> _loadStreakDays() async {
+    if (EdumaMemoryCache.instance.streakSummary != null) return;
+    try {
+      final summary = await StreakApi.instance.loadMyStreak();
+      EdumaMemoryCache.instance.streakSummary = summary;
+      if (mounted) setState(() {});
+    } catch (_) {}
   }
 
   Future<void> _loadMonth(DateTime month) async {
@@ -247,7 +258,7 @@ class _CalendarPageState extends State<CalendarPage> {
             unreadNotifications: _unreadNotifications,
             sidebarContent: [
               mainHomeRailSection(
-                title: 'Upcoming events',
+                title: 'Upcoming',
                 onSeeAll: () => setState(() => _browseAllOpen = true),
                 items: [
                   for (final event in upcomingEvents.take(4))
@@ -285,17 +296,18 @@ class _CalendarPageState extends State<CalendarPage> {
                     onToday: _jumpToToday,
                   ),
                   actions: [
+                    button(
+                      classes: 'eduma-circle-icon-btn',
+                      type: ButtonType.button,
+                      attributes: {'aria-label': 'Refresh schedule', 'title': 'Refresh'},
+                      onClick: () => unawaited(_loadMonth(_visibleMonth)),
+                      [edumaIcon(EdumaIcons.refresh, size: 18)],
+                    ),
                     if (upcoming case final item?)
                       calendarUpcomingSummaryChip(
                         summary: item.summary,
                         onTap: () => _selectDay(item.date),
                       ),
-                    desktopPillButton(
-                      icon: EdumaIcons.refresh,
-                      label: _loadingEvents ? 'Refreshing…' : 'Refresh',
-                      variant: .tonal,
-                      onPressed: () => unawaited(_loadMonth(_visibleMonth)),
-                    ),
                     desktopPillButton(
                       icon: EdumaIcons.search,
                       label: 'Browse all',
@@ -362,6 +374,9 @@ class _CalendarPageState extends State<CalendarPage> {
                 calendarMobileMiniHeader(
                   selectedDate: _selectedDate,
                   eventsByDay: eventsByDay,
+                  streakStateByDay: {
+                    for (final d in EdumaMemoryCache.instance.streakSummary?.days ?? const []) d.date: d.state,
+                  },
                   hasNearEvent: hasNearEvent,
                   upcoming: upcoming,
                   onSelectDate: _selectDay,
@@ -372,11 +387,6 @@ class _CalendarPageState extends State<CalendarPage> {
                     mainHomeNotice(msg, isError: _noticeIsError),
                   ]),
                 div(classes: 'eduma-cal-mobile__body', [
-                  if (dayEvents.isNotEmpty)
-                    a(href: '#cal-mobile-timeline', classes: 'eduma-cal-mobile__below-pill', [
-                      edumaIcon(EdumaIcons.arrowDown1, size: 14),
-                      span([.text('${dayEvents.length} ${dayEvents.length == 1 ? 'event' : 'events'} below')]),
-                    ]),
                   calendarDayHeading(
                     selectedDate: _selectedDate,
                     sessionCount: dayEvents.length,

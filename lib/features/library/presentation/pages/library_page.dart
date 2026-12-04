@@ -323,7 +323,7 @@ class _LibraryPageState extends State<LibraryPage> {
       unreadNotifications: _unreadNotifications,
       sidebarContent: [
         mainHomeRailSection(
-          title: 'Recently opened',
+          title: 'Recent books',
           onSeeAll: () => edumaNavigate(context, '/libraryRecentsSeeAll'),
           items: [
             for (final doc in _recents.take(4))
@@ -341,6 +341,13 @@ class _LibraryPageState extends State<LibraryPage> {
       showAgendaPanel: true,
       showQuickNoteFab: true,
       headerActions: [
+        button(
+          classes: 'eduma-circle-icon-btn eduma-library__desktop-only',
+          type: ButtonType.button,
+          attributes: {'aria-label': 'Refresh library', 'title': 'Refresh'},
+          onClick: () => unawaited(_load()),
+          [edumaIcon(EdumaIcons.refresh, size: 18)],
+        ),
         div(classes: 'eduma-library__header-search', [
           edumaIcon(EdumaIcons.search, size: 17),
           input<String>(
@@ -362,7 +369,7 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
         ]),
         button(
-          classes: 'eduma-circle-icon-btn',
+          classes: 'eduma-circle-icon-btn eduma-library__desktop-only',
           type: ButtonType.button,
           attributes: {'aria-label': 'Submit book', 'title': 'Submit a book'},
           onClick: () => setState(() => _submissionsOpen = true),
