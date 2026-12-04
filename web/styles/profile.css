@@ -896,111 +896,358 @@
   color: var(--eduma-primary);
 }
 
-.eduma-activity__kpis {
+.eduma-activity__segments {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(320px, 100%);
+  height: 40px;
+  padding: 3px;
+  margin-bottom: 14px;
+  border: 1px solid var(--eduma-card-border);
+  border-radius: 999px;
+  background: var(--eduma-segmented-bg);
 }
 
-.eduma-activity__kpi,
+.eduma-activity__seg-btn {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--eduma-text-secondary);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.eduma-activity__seg-btn.is-active {
+  background: var(--eduma-primary);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.eduma-activity__mobile-caption {
+  display: block;
+  margin: 0 0 10px 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--eduma-text-muted);
+}
+
+.eduma-activity__kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.eduma-activity__kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  color: #ffffff;
+  box-shadow: var(--eduma-card-shadow);
+}
+
+.eduma-activity__kpi.is-purple {
+  background: linear-gradient(135deg, #4b24d2 0%, #5b33e8 100%);
+}
+
+.eduma-activity__kpi.is-orange {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+}
+
+.eduma-activity__kpi.is-blue {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+}
+
+.eduma-activity__kpi.is-violet {
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+}
+
+.eduma-activity__kpi-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.eduma-activity__kpi-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 18%);
+  color: #ffffff;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.eduma-activity__kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgb(255 255 255 / 86%);
+}
+
+.eduma-activity__kpi-value {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+  color: #ffffff;
+}
+
+.eduma-activity__kpi-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.eduma-activity__kpi-delta {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.eduma-activity__kpi.is-orange .eduma-activity__kpi-delta {
+  color: #b45309;
+}
+
+.eduma-activity__kpi-note {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgb(255 255 255 / 82%);
+}
+
+.eduma-activity__analytics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
 .eduma-activity__card,
 .eduma-whatsapp__card,
 .eduma-premium__card {
-  padding: 16px;
+  padding: 16px 18px;
   border-radius: 18px;
   border: 1px solid var(--eduma-card-border);
   background: var(--eduma-surface);
   box-shadow: var(--eduma-card-shadow);
 }
 
-.eduma-activity__kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.eduma-activity__kpi-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--eduma-primary-soft);
-  color: var(--eduma-primary);
-  display: inline-grid;
-  place-items: center;
-  margin-bottom: 4px;
-}
-
-.eduma-activity__kpi strong {
-  font-size: 20px;
-  color: var(--eduma-text);
-}
-
-.eduma-activity__kpi-label {
-  font-size: 12.5px;
-  color: var(--eduma-text-secondary);
-}
-
 .eduma-activity__card {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 0;
 }
 
 .eduma-activity__card-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
 }
 
-.eduma-activity__heatmap {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 6px;
+.eduma-activity__card-title-col,
+.eduma-activity__card-total-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.eduma-activity__cell {
-  width: 100%;
-  aspect-ratio: 1;
-  max-width: 24px;
-  border-radius: 6px;
-  background: var(--eduma-surface-subtle);
+.eduma-activity__card-total-col {
+  text-align: right;
+  flex: none;
 }
 
-.eduma-activity__cell.is-lvl-1 { background: color-mix(in srgb, var(--eduma-primary) 24%, transparent); }
-.eduma-activity__cell.is-lvl-2 { background: color-mix(in srgb, var(--eduma-primary) 48%, transparent); }
-.eduma-activity__cell.is-lvl-3 { background: color-mix(in srgb, var(--eduma-primary) 72%, transparent); }
-.eduma-activity__cell.is-lvl-4 { background: var(--eduma-primary); }
+.eduma-activity__card-title-col strong,
+.eduma-activity__card-total-col strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--eduma-text);
+}
+
+.eduma-activity__card-title-col span,
+.eduma-activity__card-total-col span {
+  font-size: 12px;
+  color: var(--eduma-text-muted);
+}
 
 .eduma-activity__legend {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--eduma-text-secondary);
+}
+
+.eduma-activity__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.eduma-activity__legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.eduma-activity__legend-dot.is-library {
+  background: var(--eduma-primary);
+}
+
+.eduma-activity__legend-dot.is-notes {
+  background: #0d9488;
+}
+
+.eduma-activity__chart {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  height: 122px;
+}
+
+.eduma-activity__chart-y {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--eduma-text-muted);
+  text-align: right;
+  padding-right: 4px;
+  min-width: 28px;
+}
+
+.eduma-activity__chart-bars {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: repeat(28, minmax(0, 1fr));
+  gap: 4px;
+  align-items: end;
+  border-bottom: 1px solid var(--eduma-border-subtle);
+  padding-bottom: 1px;
+}
+
+.eduma-activity__bar-col {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.eduma-activity__bar {
+  width: 100%;
+  max-width: 10px;
+  border-radius: 999px 999px 2px 2px;
+  background: linear-gradient(180deg, #8b5cf6 0%, #a78bfa 100%);
+}
+
+.eduma-activity__bar.is-today {
+  background: var(--eduma-primary);
+}
+
+.eduma-activity__chart-x {
+  display: flex;
+  justify-content: space-between;
+  padding-left: 36px;
+  font-size: 11px;
   color: var(--eduma-text-muted);
 }
 
-.eduma-activity__legend .eduma-activity__cell {
-  width: 12px;
-  height: 12px;
+.eduma-activity__chart-x--flush {
+  padding-left: 0;
 }
 
-.eduma-activity__days {
+.eduma-activity__source-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
+  padding: 6px 0;
 }
 
-.eduma-activity__day-row {
+.eduma-activity__source-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--eduma-surface-subtle);
+  gap: 8px;
   font-size: 13.5px;
+}
+
+.eduma-activity__source-label {
+  flex: 1 1 0;
+  font-weight: 600;
+  color: var(--eduma-text);
+}
+
+.eduma-activity__source-pct {
+  min-width: 36px;
+  text-align: right;
+  font-size: 12.5px;
+  color: var(--eduma-text-muted);
+}
+
+.eduma-activity__strip28 {
+  display: grid;
+  grid-template-columns: repeat(28, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.eduma-activity__strip-cell {
+  aspect-ratio: 0.72;
+  border-radius: 4px;
+  background: var(--eduma-surface-subtle);
+}
+
+.eduma-activity__strip-cell.is-active {
+  background: color-mix(in srgb, var(--eduma-warning) 48%, #ffffff);
+}
+
+.eduma-activity__strip-cell.is-today {
+  background: #d97706;
+}
+
+.eduma-activity__practice-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--eduma-primary) 6%, transparent);
+  color: var(--eduma-text-secondary);
+  font-size: 13px;
+}
+
+.eduma-activity__practice-empty .eduma-icon {
+  color: var(--eduma-primary);
+}
+
+@media (max-width: 839px) {
+  .eduma-activity__segments {
+    width: 100%;
+  }
+}
+
+@media (min-width: 840px) {
+  .eduma-activity__mobile-caption {
+    display: none;
+  }
+
+  .eduma-activity__kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .eduma-activity__analytics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .eduma-premium__interval-bar {

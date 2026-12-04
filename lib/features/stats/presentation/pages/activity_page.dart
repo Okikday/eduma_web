@@ -5,7 +5,7 @@ import 'package:jaspr/jaspr.dart';
 
 import '../../../../core/presentation/desktop_scaffolds.dart';
 import '../../../../core/presentation/eduma_icons.dart';
-import '../../../../core/presentation/eduma_link.dart';
+import '../../../../core/utils/date_formatters.dart';
 import '../../../auth/data/auth_api.dart';
 import '../../../library/logic/library_actions.dart';
 import '../../../main/logic/main_actions.dart';
@@ -14,7 +14,7 @@ import '../../../main/presentation/widgets/main_home_notices.dart';
 import '../../../profile/logic/profile_actions.dart';
 import '../../../streak/data/streak_models.dart';
 
-/// 30-day Study Activity, Heatmap & Reading Analytics (`/activity`).
+/// 28-day Study Activity, Bar Chart & Source Breakdown (`/activity`).
 class ActivityPage extends StatefulComponent {
   const ActivityPage({super.key});
 
@@ -22,13 +22,15 @@ class ActivityPage extends StatefulComponent {
   State<ActivityPage> createState() => _ActivityPageState();
 }
 
+enum _ActivityScope { all, library, notes }
+
 class _ActivityPageState extends State<ActivityPage> {
   EdumaSession? _session = MainActions.currentSession;
   bool _loadingSession = MainActions.currentSession == null;
   String? _sessionError;
-  bool _loading = true;
   String? _error;
 
+  _ActivityScope _scope = .all;
   ProfileStats _stats = const ProfileStats();
   StreakSummaryData _streak = const StreakSummaryData();
   List<LibraryReadingDay> _readingDays = const [];
@@ -42,7 +44,6 @@ class _ActivityPageState extends State<ActivityPage> {
   Future<void> _load() async {
     setState(() {
       _loadingSession = _session == null;
-      _loading = true;
       _sessionError = null;
       _error = null;
     });
@@ -74,52 +75,78 @@ class _ActivityPageState extends State<ActivityPage> {
       setState(() => _error = err.message);
     } finally {
       if (mounted) {
-        setState(() {
-          _loadingSession = false;
-          _loading = false;
-        });
+        setState(() => _loadingSession = false);
       }
     }
   }
 
-  List<_HeatmapDay> _buildLast30Days() {
+  List<_ActivityDayPoint> _buildLast28Days() {
     final streakMinutes = <String, int>{
       for (final d in _streak.days) d.date: d.minutes,
     };
     final readSeconds = <String, int>{
       for (final r in _readingDays) r.date: r.seconds,
     };
-    final today = DateTime.now();
-    final out = <_HeatmapDay>[];
-    for (var offset = 29; offset >= 0; offset--) {
-      final dt = DateTime(today.year, today.month, today.day).subtract(Duration(days: offset));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final out = <_ActivityDayPoint>[];
+    for (var offset = 27; offset >= 0; offset--) {
+      final dt = today.subtract(Duration(days: offset));
       final key =
           '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
-      final mins = (streakMinutes[key] ?? 0) + ((readSeconds[key] ?? 0) ~/ 60);
-      out.add(_HeatmapDay(dateKey: key, totalMinutes: mins));
+      final libMin = ((readSeconds[key] ?? 0) / 60).round();
+      final streakMin = streakMinutes[key] ?? 0;
+      final combinedLib = libMin > 0 ? libMin : streakMin;
+      final notesMin = libMin > 0 && streakMin > libMin ? streakMin - libMin : 0;
+      out.add(_ActivityDayPoint(date: dt, dateKey: key, libraryMinutes: combinedLib, notesMinutes: notesMin));
     }
     return out;
   }
 
   @override
   Component build(BuildContext context) {
-    final heatmap = _buildLast30Days();
-    final activeDays = heatmap.where((d) => d.totalMinutes > 0).toList().reversed.toList();
+    final days = _buildLast28Days();
+    final last7 = days.sublist(days.length - 7);
+    final prev7 = days.sublist(days.length - 14, days.length - 7);
+
+    int minutesFor(_ActivityDayPoint d) => switch (_scope) {
+      .all => d.totalMinutes,
+      .library => d.libraryMinutes,
+      .notes => d.notesMinutes,
+    };
+
+    final total28 = days.fold<int>(0, (acc, d) => acc + minutesFor(d));
+    final lib28 = days.fold<int>(0, (acc, d) => acc + d.libraryMinutes);
+    final notes28 = days.fold<int>(0, (acc, d) => acc + d.notesMinutes);
+    final totalSource = lib28 + notes28;
+    final libPct = totalSource == 0 ? 0 : ((lib28 / totalSource) * 100).round();
+    final notesPct = totalSource == 0 ? 0 : 100 - libPct;
+
+    final thisWeekMins = last7.fold<int>(0, (acc, d) => acc + minutesFor(d));
+    final prevWeekMins = prev7.fold<int>(0, (acc, d) => acc + minutesFor(d));
+    final weekDiffMins = thisWeekMins - prevWeekMins;
+
+    final activeDays28 = days.where((d) => minutesFor(d) > 0).length;
+    final thisWeekActive = last7.where((d) => minutesFor(d) > 0).length;
+    final prevWeekActive = prev7.where((d) => minutesFor(d) > 0).length;
+    final activeDiff = thisWeekActive - prevWeekActive;
+
+    final maxDaily = days.fold<int>(45, (m, d) => minutesFor(d) > m ? minutesFor(d) : m);
+    final scaleMax = ((maxDaily + 14) ~/ 15) * 15;
+    final axisTicks = [scaleMax, (scaleMax * 2) ~/ 3, scaleMax ~/ 3, 0];
+
+    String axisLabelFor(int index) {
+      if (index == 27) return 'Today';
+      return formatShortDate(days[index].date);
+    }
 
     return adaptivePageScaffold(
-      title: 'Study activity',
-      subtitle: 'Last 30 days of reading and practice',
-      maxWidth: 920,
+      title: 'Your activity',
+      subtitle: 'Library and notes, so far',
+      maxWidth: 1120,
       showEdges: false,
       fullBleed: true,
       fallbackHref: '/profile',
-      trailing: button(
-        classes: 'eduma-desktop-pill eduma-desktop-pill--outlined',
-        type: ButtonType.button,
-        disabled: _loading,
-        onClick: () => unawaited(_load()),
-        [edumaIcon(EdumaIcons.refresh, size: 15)],
-      ),
       body: [
         appSessionGateBody(
           session: _session,
@@ -128,58 +155,176 @@ class _ActivityPageState extends State<ActivityPage> {
           onRetrySession: () => unawaited(_load()),
           builder: (_) => [
             if (_error case final msg?) mainHomeNotice(msg, isError: true),
-            div(classes: 'eduma-activity__kpis', [
-              _kpiCard(EdumaIcons.streakSolid, '${_streak.current} days', 'Current streak'),
-              _kpiCard(EdumaIcons.award, '${_streak.best} days', 'Best streak'),
-              _kpiCard(EdumaIcons.timer, _stats.formattedStudyTime, 'Time studied'),
-              _kpiCard(EdumaIcons.layer, '${_stats.spaces}', 'Spaces'),
-            ]),
-            article(classes: 'eduma-activity__card', [
-              div(classes: 'eduma-activity__card-head', [
-                strong([.text('30-day activity')]),
-                span([.text('${activeDays.length} active days')]),
-              ]),
-              div(classes: 'eduma-activity__heatmap', [
-                for (final cell in heatmap)
-                  span(
-                    classes: 'eduma-activity__cell is-lvl-${cell.level}',
-                    attributes: {
-                      'title': '${cell.dateKey}: ${cell.totalMinutes} min',
-                      'aria-label': '${cell.dateKey}: ${cell.totalMinutes} min',
-                    },
-                    [],
-                  ),
-              ]),
-              div(classes: 'eduma-activity__legend', [
-                span([.text('Less')]),
-                for (var lvl = 0; lvl <= 4; lvl++)
-                  span(classes: 'eduma-activity__cell is-lvl-$lvl', attributes: {'aria-hidden': 'true'}, []),
-                span([.text('More')]),
-              ]),
-            ]),
-            article(classes: 'eduma-activity__card', [
-              div(classes: 'eduma-activity__card-head', [
-                strong([.text('Recent study days')]),
-                edumaLink(
-                  to: '/streak',
-                  classes: 'main-home__see-all-btn',
-                  children: [.text('Open Streak'), edumaIcon(EdumaIcons.chevronRight, size: 12)],
+            div(classes: 'eduma-activity__segments', attributes: {'role': 'tablist', 'aria-label': 'Activity scope'}, [
+              for (final option in const [
+                (scope: _ActivityScope.all, label: 'All'),
+                (scope: _ActivityScope.library, label: 'Library'),
+                (scope: _ActivityScope.notes, label: 'Notes'),
+              ])
+                button(
+                  type: ButtonType.button,
+                  classes: _scope == option.scope ? 'eduma-activity__seg-btn is-active' : 'eduma-activity__seg-btn',
+                  attributes: {'role': 'tab', 'aria-selected': '${_scope == option.scope}'},
+                  onClick: () => setState(() => _scope = option.scope),
+                  [.text(option.label)],
                 ),
-              ]),
-              if (_loading && activeDays.isEmpty)
-                div(classes: 'ai-history__loading', [span(classes: 'main-home__spinner', [])])
-              else if (activeDays.isEmpty)
-                p(classes: 'eduma-modal__hint', [
-                  .text('Open a note, canvas, library book, or quiz to start building your history.'),
-                ])
-              else
-                div(classes: 'eduma-activity__days', [
-                  for (final day in activeDays.take(10))
-                    div(classes: 'eduma-activity__day-row', [
-                      span([.text(day.dateKey)]),
-                      strong([.text(StreakSummaryData.formatMinutes(day.totalMinutes))]),
-                    ]),
+            ]),
+            span(classes: 'eduma-activity__mobile-caption', [.text('OVERVIEW')]),
+            div(classes: 'eduma-activity__kpis', [
+              _kpiColorCard(
+                variant: 'is-purple',
+                icon: EdumaIcons.clock,
+                label: 'This week',
+                value: StreakSummaryData.formatMinutes(thisWeekMins),
+                deltaText: weekDiffMins > 0
+                    ? '↑ +${StreakSummaryData.formatMinutes(weekDiffMins)}'
+                    : weekDiffMins < 0
+                    ? '↓ ${StreakSummaryData.formatMinutes(weekDiffMins.abs())}'
+                    : null,
+                footnote: 'vs last week',
+              ),
+              _kpiColorCard(
+                variant: 'is-orange',
+                icon: EdumaIcons.calendar,
+                label: 'Active days',
+                value: '$activeDays28',
+                deltaText: activeDiff > 0
+                    ? '↑ +$activeDiff days'
+                    : activeDiff < 0
+                    ? '↓ ${activeDiff.abs()} days'
+                    : null,
+                footnote: 'vs last week',
+              ),
+              _kpiColorCard(
+                variant: 'is-blue',
+                icon: EdumaIcons.book1,
+                label: 'Books finished',
+                value: '0',
+                footnote: 'In all',
+              ),
+              _kpiColorCard(
+                variant: 'is-violet',
+                icon: EdumaIcons.messageQuestion,
+                label: 'Practice rounds',
+                value: '${_stats.notebooks > 0 ? 0 : 0}',
+                footnote: 'Last 4 weeks',
+              ),
+            ]),
+            div(classes: 'eduma-activity__analytics-grid', [
+              article(classes: 'eduma-activity__card eduma-activity__card--study-time', [
+                div(classes: 'eduma-activity__card-head', [
+                  div(classes: 'eduma-activity__card-title-col', [
+                    strong([.text('Study time')]),
+                    span([.text('Last 4 weeks · notes on this device')]),
+                  ]),
+                  div(classes: 'eduma-activity__card-total-col', [
+                    strong([.text(StreakSummaryData.formatMinutes(total28))]),
+                    span([.text('in 4 weeks')]),
+                  ]),
                 ]),
+                div(classes: 'eduma-activity__legend', [
+                  span(classes: 'eduma-activity__legend-item', [
+                    span(classes: 'eduma-activity__legend-dot is-library', []),
+                    .text('Library'),
+                  ]),
+                  span(classes: 'eduma-activity__legend-item', [
+                    span(classes: 'eduma-activity__legend-dot is-notes', []),
+                    .text('Notes'),
+                  ]),
+                ]),
+                div(classes: 'eduma-activity__chart', [
+                  div(classes: 'eduma-activity__chart-y', [
+                    for (final tick in axisTicks) span([.text('${tick}m')]),
+                  ]),
+                  div(classes: 'eduma-activity__chart-bars', [
+                    for (var i = 0; i < days.length; i++)
+                      div(
+                        classes: 'eduma-activity__bar-col',
+                        attributes: {'title': '${days[i].dateKey}: ${minutesFor(days[i])} min'},
+                        [
+                          if (minutesFor(days[i]) > 0)
+                            span(
+                              classes: i == days.length - 1 ? 'eduma-activity__bar is-today' : 'eduma-activity__bar',
+                              attributes: {
+                                'style':
+                                    'height: ${((minutesFor(days[i]) / scaleMax) * 100).clamp(6, 100).toStringAsFixed(1)}%;',
+                              },
+                              [],
+                            ),
+                        ],
+                      ),
+                  ]),
+                ]),
+                div(classes: 'eduma-activity__chart-x', [
+                  span([.text(axisLabelFor(6))]),
+                  span([.text(axisLabelFor(13))]),
+                  span([.text(axisLabelFor(20))]),
+                  span([.text(axisLabelFor(27))]),
+                ]),
+              ]),
+              article(classes: 'eduma-activity__card eduma-activity__card--breakdown', [
+                div(classes: 'eduma-activity__card-head', [
+                  div(classes: 'eduma-activity__card-title-col', [
+                    strong([.text('Where your time went')]),
+                    span([.text('Last 4 weeks')]),
+                  ]),
+                ]),
+                div(classes: 'eduma-activity__source-list', [
+                  div(classes: 'eduma-activity__source-row', [
+                    span(classes: 'eduma-activity__legend-dot is-library', []),
+                    span(classes: 'eduma-activity__source-label', [.text('Library')]),
+                    strong([.text(StreakSummaryData.formatMinutes(lib28))]),
+                    span(classes: 'eduma-activity__source-pct', [.text('$libPct%')]),
+                  ]),
+                  div(classes: 'eduma-activity__source-row', [
+                    span(classes: 'eduma-activity__legend-dot is-notes', []),
+                    span(classes: 'eduma-activity__source-label', [.text('Notes')]),
+                    strong([.text(StreakSummaryData.formatMinutes(notes28))]),
+                    span(classes: 'eduma-activity__source-pct', [.text('$notesPct%')]),
+                  ]),
+                ]),
+              ]),
+              article(classes: 'eduma-activity__card eduma-activity__card--active-days', [
+                div(classes: 'eduma-activity__card-head', [
+                  div(classes: 'eduma-activity__card-title-col', [
+                    strong([.text('Active days')]),
+                    span([.text('Last 4 weeks · days you read, wrote or practised')]),
+                  ]),
+                  div(classes: 'eduma-activity__card-total-col', [
+                    strong([.text('$activeDays28 of 28')]),
+                    span([.text('days')]),
+                  ]),
+                ]),
+                div(classes: 'eduma-activity__strip28', [
+                  for (var i = 0; i < days.length; i++)
+                    span(
+                      classes: [
+                        'eduma-activity__strip-cell',
+                        if (minutesFor(days[i]) > 0) (i == days.length - 1 ? 'is-today' : 'is-active'),
+                      ].join(' '),
+                      attributes: {'title': '${days[i].dateKey}: ${minutesFor(days[i])} min'},
+                      [],
+                    ),
+                ]),
+                div(classes: 'eduma-activity__chart-x eduma-activity__chart-x--flush', [
+                  span([.text(axisLabelFor(6))]),
+                  span([.text(axisLabelFor(13))]),
+                  span([.text(axisLabelFor(20))]),
+                  span([.text(axisLabelFor(27))]),
+                ]),
+              ]),
+              article(classes: 'eduma-activity__card eduma-activity__card--practice', [
+                div(classes: 'eduma-activity__card-head', [
+                  div(classes: 'eduma-activity__card-title-col', [
+                    strong([.text('Practice')]),
+                    span([.text('Last 4 weeks · quizzes, recall and flashcards')]),
+                  ]),
+                ]),
+                div(classes: 'eduma-activity__practice-empty', [
+                  edumaIcon(EdumaIcons.lampCharge, size: 15),
+                  span([.text('Quizzes and flashcards you finish show here.')]),
+                ]),
+              ]),
             ]),
           ],
         ),
@@ -187,24 +332,38 @@ class _ActivityPageState extends State<ActivityPage> {
     );
   }
 
-  Component _kpiCard(Object icon, String value, String caption) => article(classes: 'eduma-activity__kpi', [
-    span(classes: 'eduma-activity__kpi-icon', [edumaIcon(icon, size: 18)]),
-    strong([.text(value)]),
-    span(classes: 'eduma-activity__kpi-label', [.text(caption)]),
+  Component _kpiColorCard({
+    required String variant,
+    required Object icon,
+    required String label,
+    required String value,
+    String? deltaText,
+    required String footnote,
+  }) => article(classes: 'eduma-activity__kpi $variant', [
+    div(classes: 'eduma-activity__kpi-top', [
+      span(classes: 'eduma-activity__kpi-icon', [edumaIcon(icon, size: 14)]),
+      span(classes: 'eduma-activity__kpi-label', [.text(label)]),
+    ]),
+    strong(classes: 'eduma-activity__kpi-value', [.text(value)]),
+    div(classes: 'eduma-activity__kpi-foot', [
+      if (deltaText != null) span(classes: 'eduma-activity__kpi-delta', [.text(deltaText)]),
+      span(classes: 'eduma-activity__kpi-note', [.text(footnote)]),
+    ]),
   ]);
 }
 
-class _HeatmapDay {
-  const _HeatmapDay({required this.dateKey, required this.totalMinutes});
+class _ActivityDayPoint {
+  const _ActivityDayPoint({
+    required this.date,
+    required this.dateKey,
+    required this.libraryMinutes,
+    required this.notesMinutes,
+  });
 
+  final DateTime date;
   final String dateKey;
-  final int totalMinutes;
+  final int libraryMinutes;
+  final int notesMinutes;
 
-  int get level {
-    if (totalMinutes <= 0) return 0;
-    if (totalMinutes < 10) return 1;
-    if (totalMinutes < 25) return 2;
-    if (totalMinutes < 50) return 3;
-    return 4;
-  }
+  int get totalMinutes => libraryMinutes + notesMinutes;
 }
