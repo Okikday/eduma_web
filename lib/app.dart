@@ -461,31 +461,6 @@ Component _screen(RouteState state, Component child) {
   return child;
 }
 
-/// A desktop popup page (`desktopPopupWidth` in the source's routes) floating
-/// over the last full screen.
-Component _floating(int maxWidth, Component child) => FloatingRoutePage(
-  maxWidth: maxWidth,
-  background: _lastScreen(),
-  child: child,
-);
-
-Component _lastScreen() {
-  final uri = Uri.tryParse(FloatingRouteMemory.lastScreen) ?? Uri(path: '/main');
-  final segments = uri.pathSegments;
-  return switch (uri.path) {
-    '/calendarTab' || '/calendar' => const CalendarPage(),
-    '/libraryTab' || '/library' => const LibraryPage(),
-    '/profile' || '/account' => const ProfilePage(),
-    '/spaceDetail' => SpaceDetailPage(
-      spaceId: uri.queryParameters['id'] ?? '',
-      initialTab: uri.queryParameters['tab'] ?? '',
-      highlightEventId: uri.queryParameters['eventId'] ?? '',
-    ),
-    _ when segments.length == 2 && segments.first == 'spaces' => SpaceDetailPage(
-      spaceId: segments[1],
-      initialTab: uri.queryParameters['tab'] ?? '',
-      highlightEventId: uri.queryParameters['eventId'] ?? '',
-    ),
-    _ => const MainHomePage(),
-  };
-}
+/// A desktop popup route (`desktopPopupWidth` in the source's routes); disabled
+/// on web (`!kIsWeb` in `auto_route.dart`) so secondary pages render full-width.
+Component _floating(int maxWidth, Component child) => child;
