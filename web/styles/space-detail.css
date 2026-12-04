@@ -745,7 +745,7 @@
 
 .space-detail__mobile-hero {
   position: relative;
-  min-height: 246px;
+  min-height: 220px;
   padding: 16px 20px 14px;
   display: flex;
   flex-direction: column;
@@ -753,6 +753,27 @@
   overflow: hidden;
   background: var(--eduma-bg);
   color: var(--eduma-text);
+}
+
+.space-detail__mobile-hero .space-detail__hero-default-bg {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, #b8b6c2 0%, #dcdbe6 56%, var(--eduma-bg) 100%);
+}
+
+.space-detail__mobile-hero .space-detail__hero-watermark {
+  top: 28px;
+  left: 50%;
+  right: auto;
+  width: 36px;
+  height: 36px;
+  transform: translateX(-50%);
+  opacity: 0.85;
+  background-color: var(--eduma-primary);
+}
+
+.space-detail__mobile-hero .space-detail__hero-scrim {
+  background: linear-gradient(to bottom, transparent 42%, var(--eduma-bg) 100%);
 }
 
 .space-detail__mobile-hero-bg {
@@ -777,11 +798,9 @@
 
 .space-detail__mobile-role-chip {
   padding: 4px 10px;
-  border-radius: 10px;
-  background: rgb(75 36 210 / 24%);
-  border: 1px solid rgb(255 255 255 / 26%);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  border-radius: 999px;
+  background: rgb(24 24 36 / 54%);
+  border: 0;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.8px;
@@ -798,6 +817,10 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+.space-detail__mobile-hero-title > .eduma-icon {
+  color: var(--eduma-gold);
 }
 
 .space-detail__meta-card--personal {
@@ -1250,7 +1273,15 @@ button.space-detail__item-card {
   height: 100%;
   border-radius: 12px;
   overflow: hidden;
-  background: var(--eduma-surface);
+  background: var(--eduma-surface-subtle);
+  display: grid;
+  place-items: center;
+}
+
+.space-detail__page-thumb-icon {
+  display: inline-grid;
+  place-items: center;
+  color: var(--eduma-text-muted);
 }
 
 .space-detail__page-thumb-inner img {
@@ -1901,7 +1932,15 @@ button.space-detail__item-card {
   overflow-y: auto;
 }
 
+.space-detail__tool-btn--view {
+  display: none;
+}
+
 @media (min-width: 1024px) {
+  .space-detail__tool-btn--view {
+    display: grid;
+  }
+
   .space-detail .eduma-split__hero {
     display: block;
   }

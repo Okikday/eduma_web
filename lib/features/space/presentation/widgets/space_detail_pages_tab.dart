@@ -2,7 +2,6 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../../../../core/presentation/desktop_scaffolds.dart';
-import '../../../../core/presentation/eduma_cover_fallback.dart';
 import '../../../../core/presentation/eduma_icons.dart';
 import '../../../../core/presentation/eduma_link.dart';
 import '../../data/space_detail_models.dart';
@@ -122,7 +121,12 @@ Component _spacePageCard({
     attributes: hasChecklist ? {'style': '--ring-pct: $pct%;'} : const {},
     [
       span(classes: 'space-detail__page-thumb-inner', [
-        if (page.visualPreview case final imgUrl?) img(src: imgUrl, alt: '') else edumaCoverFallback(logoPercent: 42),
+        if (page.visualPreview case final imgUrl?)
+          img(src: imgUrl, alt: '')
+        else
+          span(classes: 'space-detail__page-thumb-icon', [
+            edumaIcon(page.pageType.isDynamic ? EdumaIcons.canvas : EdumaIcons.note, size: 20),
+          ]),
       ]),
       if (gridView)
         span(
@@ -162,12 +166,6 @@ Component _spacePageCard({
           div(classes: 'space-detail__page-title-line', [
             strong(classes: 'space-detail__card-title', [.text(page.title)]),
             if (pinned) edumaIcon(EdumaIcons.pinSolid, size: 13),
-            span(
-              classes: page.pageType.isDynamic
-                  ? 'space-detail__type-pill space-detail__type-pill--canvas'
-                  : 'space-detail__type-pill space-detail__type-pill--notes',
-              [.text(page.pageType.label)],
-            ),
           ]),
           if (description != null && description.isNotEmpty)
             span(classes: 'space-detail__card-meta', [.text(description)]),

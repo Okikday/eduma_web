@@ -277,7 +277,7 @@ Component spaceDetailTabToolbar({
         ]),
       if (activeTabIndex == 0 || activeTabIndex == 1)
         button(
-          classes: 'space-detail__tool-btn',
+          classes: 'space-detail__tool-btn space-detail__tool-btn--view',
           type: ButtonType.button,
           attributes: {
             'aria-label': gridView ? 'Switch to list view' : 'Switch to grid view',

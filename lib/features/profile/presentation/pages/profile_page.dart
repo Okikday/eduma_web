@@ -479,17 +479,23 @@ class _ProfilePageState extends State<ProfilePage> {
         pureAppBar(
           title: 'Profile & Settings',
           fallbackHref: '/home',
+          trailing: button(
+            classes: 'eduma-profile__refresh-btn',
+            type: ButtonType.button,
+            attributes: {'aria-label': 'Refresh profile', 'title': 'Refresh'},
+            onClick: () => unawaited(_load()),
+            [edumaIcon(EdumaIcons.refresh, size: 17)],
+          ),
         ),
         div(classes: 'eduma-profile-mobile__sticky-tabs', [tabBar]),
         div(classes: 'eduma-profile-mobile__body', [
-          if (!(_searching && _searchQuery.trim().isNotEmpty) && _activeTab == .profile) ...[
+          if (!(_searching && _searchQuery.trim().isNotEmpty) && _activeTab == .profile)
             profileMobileHeaderCard(
               session: session,
+              stats: _stats,
               onEditProfile: () => setState(() => _editOpen = true),
               onPhotoAction: _pickAvatar,
             ),
-            profileStatsRow(_stats),
-          ],
           ...groupsContent,
         ]),
       ]),

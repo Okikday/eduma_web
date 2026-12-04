@@ -201,13 +201,6 @@ List<ProfileSettingsGroupData> buildProfileSettingsGroups({
           routePath: '/premium',
         ),
         ProfileSettingsItemData(
-          icon: EdumaIcons.flash,
-          title: 'Study activity',
-          subtitle: 'Reading history, streak minutes, and 30-day heatmap',
-          keywords: const ['stats', 'activity', 'heatmap', 'analytics'],
-          routePath: '/activity',
-        ),
-        ProfileSettingsItemData(
           icon: EdumaIcons.userEdit,
           title: 'Edit Personal Details',
           subtitle: model.email.isEmpty ? 'Update name and @username' : model.email,

@@ -154,9 +154,10 @@ Component _factChip({required Object icon, required String label}) => span(
   ],
 );
 
-/// Mobile top profile identity row matching `ProfileHeaderCard`.
+/// Mobile top profile identity purple hero card matching `ProfileHeaderCard`.
 Component profileMobileHeaderCard({
   required EdumaSession session,
+  required ProfileStats stats,
   required VoidCallback onEditProfile,
   required VoidCallback onPhotoAction,
 }) {
@@ -165,7 +166,10 @@ Component profileMobileHeaderCard({
   final initials = mainHomeInitials(displayName);
   final avatarUrl = mainHomeSafeImageUrl(user['avatarUrl'] ?? user['profilePic']);
   final username = '${user['username'] ?? ''}'.trim();
-  final role = session.role.trim().toUpperCase();
+  final rawRole = session.role.trim();
+  final roleLabel = rawRole.isEmpty
+      ? ''
+      : '${rawRole[0].toUpperCase()}${rawRole.substring(1).toLowerCase()}';
 
   return div(classes: 'eduma-profile__mobile-card', [
     button(
@@ -181,40 +185,39 @@ Component profileMobileHeaderCard({
           classes: 'eduma-profile__camera-badge',
           attributes: {'aria-hidden': 'true'},
           [
-            edumaIcon(EdumaIcons.camera, size: 14),
+            edumaIcon(EdumaIcons.camera, size: 13),
           ],
         ),
       ],
     ),
-    div(classes: 'eduma-profile__mobile-meta', [
-      div(classes: 'eduma-profile__name-row', [
-        h2([.text(displayName)]),
-        if (user['isVerified'] == true)
-          span(classes: 'eduma-profile__verified-gold', [
-            edumaIcon(EdumaIcons.verify, size: 18),
-          ]),
-        button(
-          classes: 'eduma-profile__inline-edit',
-          type: ButtonType.button,
-          attributes: {'aria-label': 'Edit profile'},
-          onClick: onEditProfile,
-          [edumaIcon(EdumaIcons.edit, size: 16)],
-        ),
-      ]),
-      if (username.isNotEmpty) p(classes: 'eduma-profile__handle', [.text('@$username')]),
-      if (role.isNotEmpty) span(classes: 'eduma-profile__role-pill', [.text(role)]),
+    button(
+      classes: 'eduma-profile__inline-edit',
+      type: ButtonType.button,
+      attributes: {'aria-label': 'Edit profile', 'title': 'Edit profile'},
+      onClick: onEditProfile,
+      [edumaIcon(EdumaIcons.edit, size: 15)],
+    ),
+    div(classes: 'eduma-profile__name-row', [
+      h2([.text(displayName)]),
+      if (user['isVerified'] == true)
+        span(classes: 'eduma-profile__verified-gold', [
+          edumaIcon(EdumaIcons.verify, size: 17),
+        ]),
     ]),
+    if (username.isNotEmpty || roleLabel.isNotEmpty)
+      div(classes: 'eduma-profile__mobile-sub-row', [
+        if (username.isNotEmpty) p(classes: 'eduma-profile__handle', [.text('@$username')]),
+        if (roleLabel.isNotEmpty) span(classes: 'eduma-profile__role-pill', [.text(roleLabel)]),
+      ]),
+    span(classes: 'eduma-profile__mobile-card-divider', attributes: {'aria-hidden': 'true'}, []),
+    profileStatsRow(stats, frosted: true),
   ]);
 }
 
-/// Notebooks · Time studied · Spaces capsule (`frosted` in hero, colored on mobile).
+/// Time studied · Spaces capsule (`frosted` in hero, colored otherwise).
 Component profileStatsRow(ProfileStats stats, {bool frosted = false}) => section(
   classes: frosted ? 'eduma-profile__stats is-frosted' : 'eduma-profile__stats is-colored',
   [
-    if (stats.notebooks > 0) ...[
-      _statTile('Notebooks', '${stats.notebooks}'),
-      span(classes: 'eduma-profile__stat-divider', attributes: {'aria-hidden': 'true'}, []),
-    ],
     _statTile('Time studied', stats.formattedStudyTime),
     span(classes: 'eduma-profile__stat-divider', attributes: {'aria-hidden': 'true'}, []),
     _statTile('Spaces', '${stats.spaces}'),
