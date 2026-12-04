@@ -55,23 +55,31 @@
 }
 
 .main-home__recent-list {
-  display: grid;
-  width: 100%;
+  display: flex;
+  width: calc(100% + 32px);
+  margin-inline: -16px;
   min-width: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 12px;
-  overflow: visible;
-  padding: 2px 0 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 2px 16px 8px;
+  scrollbar-width: none;
+}
+
+.main-home__recent-list::-webkit-scrollbar {
+  display: none;
 }
 
 .main-home__recent-card {
   position: relative;
   display: flex;
-  width: 100%;
+  flex: 0 0 calc(100% - 44px);
+  width: calc(100% - 44px);
   min-width: 0;
   max-width: 100%;
-  height: 138px;
-  min-height: 138px;
+  scroll-snap-align: start;
+  height: 146px;
+  min-height: 146px;
   align-items: flex-end;
   gap: 12px;
   overflow: hidden;
@@ -221,9 +229,9 @@
 
 .main-home__pinned-item {
   position: relative;
-  width: 242px;
-  min-width: 242px;
-  height: 88px;
+  width: 204px;
+  min-width: 204px;
+  height: 82px;
 }
 
 .main-home__pinned-card {
@@ -336,7 +344,17 @@
   flex: 1;
   flex-direction: column;
   gap: 2px;
-  margin-right: 28px;
+  margin-right: 4px;
+}
+
+.main-home__pinned-chevron {
+  position: relative;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: var(--eduma-text-muted);
 }
 
 .main-home__pinned-copy strong,
@@ -388,6 +406,15 @@
   border-color: rgb(255 255 255 / 35%);
   background: rgb(27 23 74 / 40%);
   color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+.main-home__pinned-item:hover .main-home__space-more.is-pinned,
+.main-home__pinned-item:focus-within .main-home__space-more.is-pinned {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .main-home__space-avatar--pinned {

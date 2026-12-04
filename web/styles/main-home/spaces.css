@@ -22,12 +22,12 @@
 .main-home__space-card {
   display: flex;
   min-width: 0;
-  height: 88px;
+  height: 84px;
   align-items: center;
   gap: 10px;
-  padding: 0 52px 0 12px;
+  padding: 0 14px;
   border: 1px solid var(--eduma-card-border);
-  border-radius: var(--eduma-radius-md);
+  border-radius: 18px;
   background: var(--eduma-surface);
   box-shadow: var(--eduma-card-shadow);
   color: inherit;
@@ -36,6 +36,15 @@
     border-color 140ms ease,
     box-shadow 140ms ease,
     transform 140ms ease;
+}
+
+.main-home__space-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  margin-left: 4px;
+  color: var(--eduma-text-muted);
 }
 
 .main-home__space-card:not(.is-disabled):hover {
@@ -197,7 +206,19 @@
   box-shadow: 0 2px 8px rgb(22 28 45 / 10%);
   color: var(--eduma-text-muted);
   cursor: pointer;
-  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.main-home__space-list-card-wrap:hover > .main-home__space-more,
+.main-home__space-list-card-wrap:focus-within > .main-home__space-more {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .main-home__space-more:hover {

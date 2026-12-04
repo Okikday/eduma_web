@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
-import '../../../ai/data/ai_history_api.dart';
-import '../../../ai/data/ai_history_models.dart';
 import '../../../auth/logic/auth_actions.dart';
 import '../../../auth/logic/sign_up_store.dart';
 import '../../../notifications/data/notifications_api.dart';
@@ -53,10 +51,8 @@ class MainHomePageState extends State<MainHomePage> {
   List<MainSpace> _pinnedSpaces = const [];
   List<MainCanvas> _recentCanvases = const [];
   List<MainPinnedPage> _pinnedPages = const [];
-  List<AiHistoryEntry> _recentAiChats = const [];
   bool _onboardingBannerDismissed = false;
-  bool _loadingRecentAiChats = false;
-  String? _recentAiChatsError;
+  bool _showPinnedPages = AppPrefsSync.instance.showPinnedPages;
   String? _recentCanvasesError;
   List<MainSpace>? _searchResults;
   String _query = '';
@@ -138,6 +134,10 @@ class MainHomePageState extends State<MainHomePage> {
     if (!_sortPrefTouched && prefs.spaceSort != _sort) {
       setState(() => _sort = prefs.spaceSort);
     }
+    final syncedPinned = AppPrefsSync.instance.showPinnedPages;
+    if (syncedPinned != _showPinnedPages) {
+      setState(() => _showPinnedPages = syncedPinned);
+    }
   }
 
   Future<void> _loadHome({bool background = false}) async {
@@ -160,9 +160,7 @@ class MainHomePageState extends State<MainHomePage> {
           _spaces = const [];
           _pinnedSpaces = const [];
           _recentCanvases = const [];
-          _recentAiChats = const [];
           _recentCanvasesError = null;
-          _recentAiChatsError = null;
           _hasMore = false;
         });
         edumaNavigate(
@@ -179,7 +177,6 @@ class MainHomePageState extends State<MainHomePage> {
       }
       setState(() => _session = session);
       FlutterHost.scheduleWarmUp();
-      unawaited(_loadRecentAiChats());
       unawaited(_loadStreak());
       unawaited(_loadUnreadNotifications());
       if (!_handledInitialJoin && component.initialJoinCode.trim().isNotEmpty) {
@@ -211,9 +208,7 @@ class MainHomePageState extends State<MainHomePage> {
         _recentCanvasesError = result.recentCanvasesError;
         _hasMore = result.hasMore;
       });
-      if (AppPrefsSync.instance.showPinnedPages) {
-        unawaited(_loadPinnedPages(result.spaces));
-      }
+      unawaited(_loadPinnedPages(result.spaces));
     } on AuthApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } on MainApiException catch (error) {
@@ -230,27 +225,10 @@ class MainHomePageState extends State<MainHomePage> {
     } catch (_) {}
   }
 
-  Future<void> _loadRecentAiChats() async {
-    if (_loadingRecentAiChats) return;
-    setState(() {
-      _loadingRecentAiChats = true;
-      _recentAiChatsError = null;
-    });
-    try {
-      final pageRes = await AiHistoryApi.instance.listHistory(limit: 30);
-      if (!mounted) return;
-      setState(() {
-        _recentAiChats = pageRes.items.where((entry) => entry.kind == .chat).take(4).toList();
-      });
-    } on AuthApiException catch (error) {
-      if (!mounted) return;
-      setState(() => _recentAiChatsError = error.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _recentAiChatsError = 'Could not load recent AI chats.');
-    } finally {
-      if (mounted) setState(() => _loadingRecentAiChats = false);
-    }
+  Future<void> _toggleShowPinnedPages() async {
+    final next = !_showPinnedPages;
+    setState(() => _showPinnedPages = next);
+    await AppPrefsSync.instance.setBool(AppPrefsSync.showPinnedPagesKey, next);
   }
 
   void _onSearch(String value) {
@@ -541,6 +519,7 @@ class MainHomePageState extends State<MainHomePage> {
   Future<void> _loadStreak() async {
     try {
       final summary = await StreakApi.instance.loadMyStreak();
+      EdumaMemoryCache.instance.streakSummary = summary;
       EdumaMemoryCache.instance.home = EdumaMemoryCache.instance.home?.copyWith(
         streakCount: summary.current,
         streakTodayMinutes: summary.todayMinutes,
@@ -584,14 +563,14 @@ class MainHomePageState extends State<MainHomePage> {
             streakDays: _streakDays,
             sidebarContent: [
               mainHomeRailSection(
-                title: 'Recent canvases',
+                title: 'Recent pages',
                 seeAllHref: '/recentCanvasesSeeAll',
                 items: [
                   for (final canvas in _recentCanvases.take(4))
                     mainHomeRailItem(
                       icon: canvas.type == .dynamicCanvas ? EdumaIcons.canvas : EdumaIcons.note,
                       title: canvas.title.trim().isEmpty ? 'Untitled page' : canvas.title,
-                      subtitle: canvas.spaceTitle ?? (canvas.type == .dynamicCanvas ? 'Canvas' : 'Notes'),
+                      subtitle: '${canvas.type == .dynamicCanvas ? 'Canvas' : 'Notes'} · ${canvas.spaceTitle ?? 'Space'}',
                       previewUrl: canvas.previewUrl,
                       href: Uri(
                         path: canvas.type == .dynamicCanvas ? '/spacePageCanvas' : '/spacePageStatic',
@@ -600,25 +579,7 @@ class MainHomePageState extends State<MainHomePage> {
                     ),
                 ],
                 emptyMessage:
-                    _recentCanvasesError ?? (_loading ? 'Loading recent canvases…' : 'No recent canvases yet.'),
-              ),
-              mainHomeRailSection(
-                title: 'AI chats',
-                seeAllHref: '/assistantHistory',
-                items: [
-                  for (final chat in _recentAiChats.take(4))
-                    mainHomeRailItem(
-                      icon: EdumaIcons.messages2,
-                      title: chat.displayTitle,
-                      subtitle: chat.source.spaceTitle ?? 'Assistant chat',
-                      href: Uri(
-                        path: '/assistantHistory',
-                        queryParameters: {'conversationId': chat.id},
-                      ).toString(),
-                    ),
-                ],
-                emptyMessage:
-                    _recentAiChatsError ?? (_loadingRecentAiChats ? 'Loading AI chats…' : 'No recent AI chats yet.'),
+                    _recentCanvasesError ?? (_loading ? 'Loading recent pages…' : 'No recent pages yet.'),
               ),
             ],
           ),
@@ -633,6 +594,7 @@ class MainHomePageState extends State<MainHomePage> {
                 now: now,
                 onOpenJoinSpace: () => _openJoinDialog(),
                 onOpenCreateSpace: _openCreateDialog,
+                onRefresh: () => unawaited(_loadHome()),
                 unreadNotifications: _unreadNotifications,
                 streakDays: _streakDays,
               ),
@@ -685,7 +647,7 @@ class MainHomePageState extends State<MainHomePage> {
                   mainHomeNotice(_recentCanvasesError!, isError: true),
                 if (_query.trim().isEmpty && _filter == .all && !_searchFocused)
                   div(key: const ValueKey('main-home-highlights'), classes: 'main-home__highlights', [
-                    if (AppPrefsSync.instance.showPinnedPages && _pinnedPages.isNotEmpty)
+                    if (_showPinnedPages && _pinnedPages.isNotEmpty)
                       mainHomePinnedPagesSection(_pinnedPages),
                     if (_recentCanvases.isNotEmpty) mainHomeRecentCanvasSection(_recentCanvases),
                     if (_pinnedSpaces.isNotEmpty)
@@ -733,6 +695,34 @@ class MainHomePageState extends State<MainHomePage> {
                   onOpenJoinSpace: () => _openJoinDialog(),
                   onOpenMenu: (space) => setState(() => _menuSpace = space),
                 ),
+                if (_query.trim().isEmpty && _pinnedPages.isNotEmpty)
+                  button(
+                    type: ButtonType.button,
+                    classes: _showPinnedPages
+                        ? 'main-home__pinned-toggle is-enabled'
+                        : 'main-home__pinned-toggle',
+                    attributes: {
+                      'role': 'switch',
+                      'aria-checked': '$_showPinnedPages',
+                    },
+                    onClick: () => unawaited(_toggleShowPinnedPages()),
+                    [
+                      span(classes: 'main-home__pinned-toggle-icon', [
+                        mainHomeIcon(.pinOutline, size: 16),
+                      ]),
+                      span(classes: 'main-home__pinned-toggle-copy', [
+                        strong([.text('Show pinned pages')]),
+                        span([
+                          .text(
+                            '${_pinnedPages.length} ${_pinnedPages.length == 1 ? 'pinned page' : 'pinned pages'}, shown after your pinned spaces',
+                          ),
+                        ]),
+                      ]),
+                      span(classes: 'main-home__pinned-switch', [
+                        span(classes: 'main-home__pinned-switch-knob', []),
+                      ]),
+                    ],
+                  ),
                 if (_hasMore)
                   div(classes: 'main-home__load-more', [
                     button(

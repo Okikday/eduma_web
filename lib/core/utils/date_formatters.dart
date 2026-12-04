@@ -29,6 +29,20 @@ String formatShortClock(DateTime dt) {
   return '$hour12:$minute $period';
 }
 
+String formatPaddedClock(DateTime dt) {
+  final hour24 = dt.hour;
+  final period = hour24 >= 12 ? 'PM' : 'AM';
+  final hour12 = (hour24 % 12 == 0 ? 12 : hour24 % 12).toString().padLeft(2, '0');
+  final minute = dt.minute.toString().padLeft(2, '0');
+  return '$hour12:$minute $period';
+}
+
+String formatTimelineHour(int hour24) {
+  final period = hour24 >= 12 ? 'PM' : 'AM';
+  final hour12 = (hour24 % 12 == 0 ? 12 : hour24 % 12).toString().padLeft(2, '0');
+  return '$hour12 $period';
+}
+
 String formatRelativeTimeLabel(DateTime? timestamp, {DateTime? now}) {
   if (timestamp == null) return '';
   final current = now ?? DateTime.now();

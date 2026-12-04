@@ -108,7 +108,7 @@ Component mainHomePinnedSection(
   attributes: {'aria-labelledby': 'main-pinned-title'},
   [
     div(classes: 'main-home__section-heading', [
-      h2(id: 'main-pinned-title', [.text('Pinned')]),
+      h2(id: 'main-pinned-title', [.text('Pinned spaces')]),
       edumaLink(
         to: '/pinnedSpacesSeeAll',
         classes: 'main-home__see-all',
@@ -214,6 +214,9 @@ Component _pinnedSpaceCard(
         ]),
         if (space.description case final description?) span([.text(description)]),
         mainHomeMemberRow(space, onGradient: true, compact: true),
+      ]),
+      span(classes: 'main-home__pinned-chevron', attributes: {'aria-hidden': 'true'}, [
+        mainHomeIcon(.arrow, size: 15),
       ]),
     ],
   ),

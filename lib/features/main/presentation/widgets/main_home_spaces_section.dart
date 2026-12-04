@@ -246,6 +246,9 @@ Component mainHomeSpaceListCard(
           span(classes: 'main-home__space-description', [.text(description)]),
         mainHomeMemberRow(space),
       ]),
+      span(classes: 'main-home__space-chevron', attributes: {'aria-hidden': 'true'}, [
+        mainHomeIcon(.arrow, size: 15),
+      ]),
     ],
   ),
   if (onOpenMenu != null) mainHomeSpaceMenuButton(space, onOpenMenu: onOpenMenu),

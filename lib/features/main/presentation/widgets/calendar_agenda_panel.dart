@@ -320,7 +320,7 @@ class _CalendarAgendaPanelState extends State<CalendarAgendaPanel> {
               ),
             ])
           else
-            for (var i = 0; i < dayEvents.length; i++) _agendaEventCard(dayEvents[i], index: i),
+            _agendaTimeline(dayEvents),
         ]),
         CalendarCreateDialog(
           open: _createOpen,
@@ -399,21 +399,114 @@ class _CalendarAgendaPanelState extends State<CalendarAgendaPanel> {
     );
   }
 
-  Component _agendaEventCard(CalendarEvent event, {required int index}) {
+  Component _agendaTimeline(List<CalendarEvent> dayEvents) {
+    const hourHeight = 58.0;
+    const startHour = 10;
+    const endHour = 16;
+    const windowStartMin = startHour * 60;
+    const windowEndMin = endHour * 60 + 30;
+    final visibleEvents = <(int index, CalendarEvent event)>[];
+    final belowEvents = <CalendarEvent>[];
+    for (var i = 0; i < dayEvents.length; i++) {
+      final ev = dayEvents[i];
+      final startMin = ev.startTime.hour * 60 + ev.startTime.minute;
+      if (startMin >= windowEndMin) {
+        belowEvents.add(ev);
+      } else {
+        visibleEvents.add((i, ev));
+      }
+    }
+    final slotBusy = dayEvents.any((ev) {
+      final startMin = ev.startTime.hour * 60 + ev.startTime.minute;
+      final endMin = ev.endTime.hour * 60 + ev.endTime.minute;
+      return startMin < 12 * 60 + 30 && endMin > 11 * 60;
+    });
+
+    return div(classes: 'eduma-agenda-timeline-wrap', [
+      div(classes: 'eduma-agenda-timeline', [
+        for (var hour = startHour; hour <= endHour; hour++)
+          div(classes: 'eduma-agenda-timeline__row', [
+            span(classes: 'eduma-agenda-timeline__hour', [.text(formatTimelineHour(hour))]),
+            div(classes: 'eduma-agenda-timeline__line', []),
+          ]),
+        div(
+          classes: 'eduma-agenda-timeline__tracks',
+          [
+            div(classes: 'eduma-agenda-timeline__midline', attributes: {'aria-hidden': 'true'}, []),
+            if (!slotBusy)
+              button(
+                type: ButtonType.button,
+                classes: 'eduma-agenda-timeline__slot-add',
+                attributes: {'aria-label': 'Add event at 11 AM', 'title': 'Schedule event'},
+                onClick: () => setState(() {
+                  _editingEvent = null;
+                  _createOpen = true;
+                }),
+                [
+                  span(classes: 'eduma-agenda-timeline__slot-plus', [
+                    edumaIcon(EdumaIcons.addStroke, size: 14),
+                  ]),
+                ],
+              ),
+            for (final (index, event) in visibleEvents)
+              _timelineEventBlock(
+                event,
+                index: index,
+                windowStartMin: windowStartMin,
+                windowEndMin: windowEndMin,
+                hourHeight: hourHeight,
+              ),
+          ],
+        ),
+      ]),
+      if (belowEvents.isNotEmpty)
+        button(
+          type: ButtonType.button,
+          classes: 'eduma-agenda-timeline__below-pill',
+          onClick: () => setState(() => _selectedEvent = belowEvents.first),
+          [
+            edumaIcon(EdumaIcons.arrowDownStroke, size: 13),
+            span([
+              .text(
+                '${belowEvents.length} ${belowEvents.length == 1 ? 'event' : 'events'} below · ${formatPaddedClock(belowEvents.first.startTime)}',
+              ),
+            ]),
+          ],
+        ),
+    ]);
+  }
+
+  Component _timelineEventBlock(
+    CalendarEvent event, {
+    required int index,
+    required int windowStartMin,
+    required int windowEndMin,
+    required double hourHeight,
+  }) {
     final pastel = CalendarScheduleLogic.pastelStyleFor(event, indexOverride: index);
-    final timeRange = '${formatShortClock(event.startTime)} – ${formatShortClock(event.endTime)}';
+    final rawStart = event.startTime.hour * 60 + event.startTime.minute;
+    final rawEnd = event.endTime.hour * 60 + event.endTime.minute;
+    final clampedStart = rawStart.clamp(windowStartMin, windowEndMin - 30);
+    final duration = (rawEnd - rawStart).clamp(40, windowEndMin - clampedStart);
+    final topPx = ((clampedStart - windowStartMin) / 60.0) * hourHeight;
+    final heightPx = (duration / 60.0) * hourHeight;
+    final timeRange = '${formatPaddedClock(event.startTime)} – ${formatPaddedClock(event.endTime)}';
+
     return button(
       type: ButtonType.button,
-      classes: 'eduma-agenda-event',
+      classes: 'eduma-agenda-event eduma-agenda-timeline__event',
       attributes: {
-        'style': '--agenda-fill: ${pastel.fill}; --agenda-bar: ${pastel.accentBar}; --agenda-ink: ${pastel.text};',
+        'style':
+            'top: ${topPx.toStringAsFixed(1)}px; min-height: ${heightPx.toStringAsFixed(1)}px; --agenda-fill: ${pastel.fill}; --agenda-bar: ${pastel.accentBar}; --agenda-ink: ${pastel.text};',
       },
       onClick: () => setState(() => _selectedEvent = event),
       [
         span(classes: 'eduma-agenda-event__bar', attributes: {'aria-hidden': 'true'}, []),
         div(classes: 'eduma-agenda-event__body', [
-          if (event.subject.isNotEmpty) span(classes: 'eduma-agenda-event__subject', [.text(event.subject)]),
-          strong(classes: 'eduma-agenda-event__title', [.text(event.title)]),
+          div(classes: 'eduma-agenda-event__title-row', [
+            edumaIcon(EdumaIcons.book1, size: 13),
+            strong(classes: 'eduma-agenda-event__title', [.text(event.title)]),
+          ]),
           span(classes: 'eduma-agenda-event__time', [.text(timeRange)]),
         ]),
       ],

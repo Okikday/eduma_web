@@ -105,7 +105,7 @@ class _MainHomeSearchBarState extends State<_MainHomeSearchBar> {
             'autocorrect': 'off',
             'autocapitalize': 'none',
             'enterkeyhint': 'search',
-            'placeholder': 'Try a space name',
+            'placeholder': 'Search spaces',
             'spellcheck': 'false',
           },
           events: {
