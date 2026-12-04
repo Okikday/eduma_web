@@ -205,16 +205,6 @@ class _StreakPageState extends State<StreakPage> {
       maxWidth: 1120,
       fullBleed: true, // Source web: popup pages render full-window (no ReadableWidth).
       fallbackHref: '/home',
-      trailing: !_authenticated
-          ? null
-          : button(
-              classes: 'eduma-desktop-pill eduma-desktop-pill--outlined',
-              type: ButtonType.button,
-              disabled: _loading || _boardRefreshing,
-              attributes: {'aria-label': 'Refresh streak', 'title': 'Refresh'},
-              onClick: () => unawaited(_load(keepCachedContent: true)),
-              [edumaIcon(EdumaIcons.refresh, size: 16)],
-            ),
       body: [
         div(classes: 'eduma-streak', [_buildContent()]),
       ],

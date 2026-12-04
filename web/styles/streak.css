@@ -93,7 +93,7 @@
 
 .eduma-streak__hero.is-warm {
   border: 0;
-  background: linear-gradient(135deg, #c76109 0%, #9a3412 100%);
+  background: linear-gradient(135deg, #df7b0c 0%, #c86208 100%);
 }
 
 :root[data-theme="dark"] .eduma-streak__hero.is-warm {
@@ -212,7 +212,7 @@
 }
 
 .eduma-streak__hero-num.is-done {
-  color: #fde047;
+  color: #ffffff;
 }
 
 .eduma-streak__hero-unit {
@@ -540,10 +540,20 @@
 .eduma-streak__row-avatar.is-initial {
   display: grid;
   place-items: center;
-  background: var(--eduma-primary-soft);
-  color: var(--eduma-primary);
-  font-size: 13px;
+  background: #7dd3fc;
+  color: #0c4a6e;
+  font-size: 12px;
   font-weight: 700;
+}
+
+.eduma-streak__row-avatar.is-initial.is-tone-2 {
+  background: #a5b4fc;
+  color: #1e3a8a;
+}
+
+.eduma-streak__row-avatar.is-initial.is-tone-0 {
+  background: #67e8f9;
+  color: #164e63;
 }
 
 .eduma-streak__row-name {

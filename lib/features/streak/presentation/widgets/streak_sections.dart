@@ -2,6 +2,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../../../../core/presentation/eduma_icons.dart';
+import '../../../main/presentation/widgets/main_home_helpers.dart';
 import '../../data/streak_models.dart';
 
 /// Current leaderboard request state rendered by [streakLeaderboardSection].
@@ -267,7 +268,8 @@ Component _leaderboardRow(
   final trimmedName = (isMe && (rawName.isEmpty || rawName == 'Student') && currentUserName.isNotEmpty)
       ? currentUserName
       : rawName;
-  final initial = trimmedName.isEmpty ? 'S' : trimmedName[0].toUpperCase();
+  final initial = mainHomeInitials(trimmedName);
+  final toneIndex = entry.rank % 3;
   final clickable = !isMe && entry.userId.trim().isNotEmpty && onTapEntry != null;
   final children = [
     span(classes: entry.rank <= 3 ? 'eduma-streak__row-rank is-top' : 'eduma-streak__row-rank', [
@@ -276,7 +278,7 @@ Component _leaderboardRow(
     if (entry.avatarUrl != null)
       img(src: entry.avatarUrl!, alt: trimmedName, classes: 'eduma-streak__row-avatar')
     else
-      span(classes: 'eduma-streak__row-avatar is-initial', [.text(initial)]),
+      span(classes: 'eduma-streak__row-avatar is-initial is-tone-$toneIndex', [.text(initial)]),
     span(classes: 'eduma-streak__row-name', [.text(isMe ? '$trimmedName (you)' : trimmedName)]),
     div(classes: 'eduma-streak__row-metrics', [
       strong([.text('${entry.days} ${entry.days == 1 ? 'day' : 'days'}')]),

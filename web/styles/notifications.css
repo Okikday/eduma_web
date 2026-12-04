@@ -287,6 +287,17 @@
 /* The source rows show no inline actions; on pointer devices the secondary
    actions (open space, mark read, delete) float in at the row's top-right on
    hover/focus. Invite accept/decline stay inline. */
+.eduma-notifications__secondary-actions {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.eduma-notifications__actions:not(:has(.eduma-notifications__invite-btn)) {
+  display: none;
+}
+
 @media (hover: hover) {
   .eduma-notifications__item {
     position: relative;
@@ -301,7 +312,13 @@
     border-color: color-mix(in srgb, var(--eduma-primary) 26%, transparent);
   }
 
-  .eduma-notifications__actions:not(:has(.eduma-notifications__invite-btn, .eduma-notifications__decline-btn)) {
+  .eduma-notifications__item:hover .eduma-notifications__secondary-actions,
+  .eduma-notifications__item:focus-within .eduma-notifications__secondary-actions {
+    display: inline-flex;
+  }
+
+  .eduma-notifications__actions:not(:has(.eduma-notifications__invite-btn)) {
+    display: flex;
     position: absolute;
     top: 10px;
     right: 26px;

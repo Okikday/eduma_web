@@ -174,8 +174,7 @@ class _PremiumPageState extends State<PremiumPage> {
     final isWebManaged = _subProvider == null || (_subProvider != 'app_store' && _subProvider != 'play');
 
     return adaptivePageScaffold(
-      title: 'Plan & Billing',
-      subtitle: 'Manage your Eduma subscription and usage',
+      title: 'Plan & billing',
       maxWidth: 960,
       showEdges: false,
       fullBleed: true,
@@ -207,27 +206,65 @@ class _PremiumPageState extends State<PremiumPage> {
                 message: 'Subscription management will appear here when billing is enabled on this server.',
               )
             else ...[
-              if (_usage.isNotEmpty)
-                article(classes: 'eduma-activity__card', [
-                  div(classes: 'eduma-activity__card-head', [
-                    strong([.text('This period usage')]),
-                  ]),
+              article(classes: 'eduma-premium__card eduma-premium__summary-card', [
+                span(classes: 'eduma-premium__eyebrow', [.text('YOUR PLAN')]),
+                strong(classes: 'eduma-premium__summary-name', [
+                  .text(
+                    _plans.where((plan) => plan.id == _currentPlanId).map((plan) => plan.name).firstOrNull ??
+                        (_currentPlanId.isEmpty
+                            ? 'Free'
+                            : '${_currentPlanId[0].toUpperCase()}${_currentPlanId.substring(1)}'),
+                  ),
+                ]),
+              ]),
+              span(classes: 'eduma-premium__section-label', [.text('AI features')]),
+              article(classes: 'eduma-premium__card eduma-premium__ai-card', [
+                span(classes: 'eduma-premium__ai-icon', [edumaIcon(EdumaIcons.microphone2, size: 18)]),
+                div(classes: 'eduma-premium__ai-copy', [
+                  strong([.text('Transcribe voice memos automatically')]),
+                  span([.text('Included with paid plans')]),
+                ]),
+                button(
+                  type: ButtonType.button,
+                  classes: 'eduma-premium__upgrade-chip',
+                  disabled: _busyAction,
+                  onClick: () {
+                    final paid = _plans
+                        .where((plan) => plan.id != _currentPlanId && plan.prices.any((pr) => pr.amount > 0))
+                        .firstOrNull;
+                    final price = paid?.priceFor(_interval);
+                    if (paid != null && price != null) {
+                      unawaited(_startCheckout(paid.id, price.id));
+                    }
+                  },
+                  [edumaIcon(EdumaIcons.lock, size: 12), span([.text('Upgrade')])],
+                ),
+              ]),
+              if (_usage.isNotEmpty) ...[
+                span(classes: 'eduma-premium__eyebrow-section', [.text('THIS PERIOD')]),
+                article(classes: 'eduma-premium__card', [
                   for (final meter in _usage)
                     div(classes: 'eduma-premium__meter', [
                       div(classes: 'eduma-premium__meter-head', [
-                        span([.text(meter.label)]),
+                        strong([.text(meter.label)]),
                         span([
-                          .text(meter.limit == null ? '${meter.used} used' : '${meter.used} / ${meter.limit}'),
+                          .text(meter.limit == null ? '${meter.used} used' : '${meter.used} of ${meter.limit} used'),
                         ]),
                       ]),
                       if (meter.limit != null && meter.limit! > 0)
-                        progress(
-                          value: meter.used.clamp(0, meter.limit!).toDouble(),
-                          max: meter.limit!.toDouble(),
-                          [],
-                        ),
+                        div(classes: 'eduma-premium__bar', [
+                          div(
+                            classes: 'eduma-premium__bar-fill',
+                            attributes: {
+                              'style':
+                                  'width: ${((meter.used / meter.limit!) * 100).clamp(0, 100).toStringAsFixed(1)}%;',
+                            },
+                            [],
+                          ),
+                        ]),
                     ]),
                 ]),
+              ],
               div(classes: 'eduma-premium__interval-bar', [
                 button(
                   type: ButtonType.button,

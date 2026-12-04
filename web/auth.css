@@ -2424,12 +2424,17 @@ a {
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  background: color-mix(in srgb, var(--eduma-primary) 11%, transparent);
-  color: var(--eduma-primary);
+  background: var(--eduma-surface-subtle);
+  color: var(--eduma-text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.onb-choice-tile--selected .onb-choice-tile__icon {
+  background: color-mix(in srgb, var(--eduma-primary) 14%, transparent);
+  color: var(--eduma-primary);
 }
 
 .onb-choice-tile__text {
@@ -2453,6 +2458,14 @@ a {
 
 .onb-choice-tile__check {
   color: var(--eduma-primary);
+  flex-shrink: 0;
+}
+
+.onb-choice-tile__radio {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--eduma-border-strong);
   flex-shrink: 0;
 }
 
@@ -2638,5 +2651,12 @@ a {
     max-height: none;
     border-radius: 0;
     border: 0;
+    background: var(--eduma-bg);
+    box-shadow: none;
+  }
+
+  .onb-flow-footer {
+    border-top: 0;
+    padding: 12px 24px 24px;
   }
 }

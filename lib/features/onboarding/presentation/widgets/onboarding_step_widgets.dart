@@ -60,7 +60,9 @@ Component buildOnboardingStepContent({
             span([.text(type.blurb)]),
           ]),
           if (draft.learnerType == type)
-            span(classes: 'onb-choice-tile__check', [edumaIcon(EdumaIcons.tickCircleFilled, size: 20)]),
+            span(classes: 'onb-choice-tile__check', [edumaIcon(EdumaIcons.tickCircleFilled, size: 20)])
+          else
+            span(classes: 'onb-choice-tile__radio', attributes: {'aria-hidden': 'true'}, []),
         ],
       ),
   ]),
@@ -92,7 +94,9 @@ Component buildOnboardingStepContent({
             if (g.blurb case final blurb?) span([.text(blurb)]),
           ]),
           if (draft.goals.contains(g.code))
-            span(classes: 'onb-choice-tile__check', [edumaIcon(EdumaIcons.tickCircleFilled, size: 20)]),
+            span(classes: 'onb-choice-tile__check', [edumaIcon(EdumaIcons.tickCircleFilled, size: 20)])
+          else
+            span(classes: 'onb-choice-tile__radio', attributes: {'aria-hidden': 'true'}, []),
         ],
       ),
   ]),

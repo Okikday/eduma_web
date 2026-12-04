@@ -232,18 +232,10 @@ class _WhatsAppPageState extends State<WhatsAppPage> {
   @override
   Component build(BuildContext context) => adaptivePageScaffold(
     title: 'WhatsApp',
-    subtitle: 'Send lecture slides and voice notes directly to your Spaces',
     maxWidth: 680,
     showEdges: false,
     fullBleed: true,
     fallbackHref: '/profile',
-    trailing: button(
-      classes: 'eduma-desktop-pill eduma-desktop-pill--outlined',
-      type: ButtonType.button,
-      disabled: _loading,
-      onClick: () => unawaited(_load()),
-      [edumaIcon(EdumaIcons.refresh, size: 15)],
-    ),
     body: [
       appSessionGateBody(
         session: _session,
@@ -260,20 +252,20 @@ class _WhatsAppPageState extends State<WhatsAppPage> {
               title: 'WhatsApp bot is currently offline',
               message: "WhatsApp linking is switched off on Eduma's server.",
             )
-          else if (!_linked)
-            article(classes: 'eduma-whatsapp__card', [
+          else if (!_linked) ...[
+            article(classes: 'eduma-whatsapp__card eduma-whatsapp__info-card', [
               div(classes: 'eduma-whatsapp__head', [
-                span(classes: 'eduma-whatsapp__icon', [edumaIcon(EdumaIcons.whatsapp, size: 24)]),
+                span(classes: 'eduma-whatsapp__icon is-linked', [edumaIcon(EdumaIcons.whatsapp, size: 22)]),
                 div([
-                  h2([.text('Link your WhatsApp')]),
-                  p([
-                    .text(
-                      _botPhone != null
-                          ? 'Generate a one-time code and send it to $_botPhone on WhatsApp.'
-                          : 'Generate a one-time code and message the Eduma WhatsApp bot.',
-                    ),
-                  ]),
+                  h2([.text('Save to Eduma from WhatsApp')]),
+                  p([.text('Send files, photos and notes to the Eduma bot on WhatsApp and they land in your space.')]),
                 ]),
+              ]),
+            ]),
+            article(classes: 'eduma-whatsapp__card', [
+              div(classes: 'eduma-whatsapp__status-copy', [
+                strong([.text('Not linked yet')]),
+                p([.text('Get a one-time code and send it to the Eduma bot on WhatsApp. This screen updates by itself.')]),
               ]),
               if (_pairCode case final codeText?)
                 div(classes: 'eduma-whatsapp__code-box', [
@@ -281,6 +273,8 @@ class _WhatsAppPageState extends State<WhatsAppPage> {
                     .text('ONE-TIME LINK CODE · EXPIRES IN ${_formatCountdown(_expiresRemaining)}'),
                   ]),
                   strong(classes: 'eduma-whatsapp__code', [.text(codeText)]),
+                  if (_botPhone != null)
+                    span(classes: 'eduma-profile__group-caption', [.text('Send to $_botPhone on WhatsApp')]),
                   div(classes: 'eduma-whatsapp__code-actions', [
                     button(
                       type: ButtonType.button,
@@ -311,15 +305,15 @@ class _WhatsAppPageState extends State<WhatsAppPage> {
               else
                 button(
                   type: ButtonType.button,
-                  classes: 'eduma-desktop-pill eduma-desktop-pill--primary',
+                  classes: 'eduma-desktop-pill eduma-desktop-pill--primary eduma-whatsapp__cta',
                   disabled: _generatingCode,
                   onClick: () => unawaited(_generateCode()),
                   [
-                    edumaIcon(EdumaIcons.key, size: 15),
-                    span([.text(_generatingCode ? 'Generating…' : 'Generate link code')]),
+                    span([.text(_generatingCode ? 'Generating…' : 'Link WhatsApp')]),
                   ],
                 ),
-            ])
+            ]),
+          ]
           else ...[
             article(classes: 'eduma-whatsapp__card', [
               div(classes: 'eduma-whatsapp__head', [

@@ -1250,10 +1250,111 @@
   }
 }
 
+.eduma-premium__card.eduma-premium__summary-card {
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.eduma-premium__eyebrow,
+.eduma-premium__eyebrow-section {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--eduma-text-muted);
+}
+
+.eduma-premium__eyebrow-section {
+  margin: 18px 2px 8px;
+}
+
+.eduma-premium__section-label {
+  display: block;
+  margin: 6px 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--eduma-text-secondary);
+}
+
+.eduma-premium__summary-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--eduma-text);
+}
+
+.eduma-premium__card.eduma-premium__ai-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.eduma-premium__ai-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--eduma-surface-subtle);
+  color: var(--eduma-text-secondary);
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 36px;
+}
+
+.eduma-premium__ai-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.eduma-premium__ai-copy strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--eduma-text);
+}
+
+.eduma-premium__ai-copy span {
+  font-size: 12.5px;
+  color: var(--eduma-text-muted);
+}
+
+.eduma-premium__upgrade-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--eduma-primary) 26%, transparent);
+  background: transparent;
+  color: var(--eduma-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.eduma-premium__bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--eduma-primary) 12%, var(--eduma-surface-subtle));
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.eduma-premium__bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--eduma-primary);
+  transition: width 180ms ease;
+}
+
 .eduma-premium__interval-bar {
   display: inline-flex;
   gap: 8px;
-  margin-bottom: 14px;
+  margin: 18px 0 14px;
 }
 
 .eduma-premium__grid {
@@ -1312,13 +1413,20 @@
 .eduma-premium__meter {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .eduma-premium__meter-head {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: 13px;
+  color: var(--eduma-text-secondary);
+}
+
+.eduma-premium__meter-head strong {
+  color: var(--eduma-text);
+  font-weight: 600;
 }
 
 .eduma-premium__legal-note {
@@ -1331,6 +1439,38 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  margin-bottom: 14px;
+}
+
+.eduma-whatsapp__info-card .eduma-whatsapp__head {
+  align-items: flex-start;
+}
+
+.eduma-whatsapp__status-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.eduma-whatsapp__status-copy strong {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--eduma-text);
+}
+
+.eduma-whatsapp__status-copy p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--eduma-text-secondary);
+}
+
+.eduma-whatsapp__cta {
+  width: 100%;
+  justify-content: center;
+  padding: 12px 18px;
+  font-size: 14.5px;
+  font-weight: 600;
 }
 
 .eduma-whatsapp__head {

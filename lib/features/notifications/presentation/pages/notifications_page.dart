@@ -643,15 +643,8 @@ Component _notificationCard(
                 [
                   edumaIcon(EdumaIcons.userAdd, size: 14),
                   .text(busy ? 'Joining…' : 'Accept & Join Space'),
+                  edumaIcon(EdumaIcons.chevronRight, size: 12),
                 ],
-              ),
-            if (onDeclineInvite != null)
-              button(
-                classes: 'eduma-notifications__decline-btn',
-                type: ButtonType.button,
-                disabled: busy,
-                onClick: onDeclineInvite,
-                [.text('Decline')],
               ),
             if (onApproveRequest != null)
               button(
@@ -664,34 +657,44 @@ Component _notificationCard(
                   .text(busy ? 'Approving…' : 'Approve'),
                 ],
               ),
-            if (onDeclineRequest != null)
+            span(classes: 'eduma-notifications__secondary-actions', [
+              if (onDeclineInvite != null)
+                button(
+                  classes: 'eduma-notifications__decline-btn',
+                  type: ButtonType.button,
+                  disabled: busy,
+                  onClick: onDeclineInvite,
+                  [.text('Decline')],
+                ),
+              if (onDeclineRequest != null)
+                button(
+                  classes: 'eduma-notifications__decline-btn',
+                  type: ButtonType.button,
+                  disabled: busy,
+                  onClick: onDeclineRequest,
+                  [.text('Decline')],
+                ),
+              if (item.spaceId != null)
+                edumaLink(
+                  to: '/spaceDetail?id=${Uri.encodeQueryComponent(item.spaceId!)}',
+                  classes: 'eduma-space-link',
+                  children: [edumaIcon(EdumaIcons.layer, size: 14), .text('Open space')],
+                ),
               button(
-                classes: 'eduma-notifications__decline-btn',
+                classes: 'eduma-notifications__text-btn',
                 type: ButtonType.button,
                 disabled: busy,
-                onClick: onDeclineRequest,
-                [.text('Decline')],
+                onClick: onToggleRead,
+                [.text(item.isRead ? 'Mark unread' : 'Mark read')],
               ),
-            if (item.spaceId != null)
-              edumaLink(
-                to: '/spaceDetail?id=${Uri.encodeQueryComponent(item.spaceId!)}',
-                classes: 'eduma-space-link',
-                children: [edumaIcon(EdumaIcons.layer, size: 14), .text('Open space')],
+              button(
+                classes: 'eduma-notifications__text-btn eduma-notifications__text-btn--danger',
+                type: ButtonType.button,
+                disabled: busy,
+                onClick: onDelete,
+                [.text('Delete')],
               ),
-            button(
-              classes: 'eduma-notifications__text-btn',
-              type: ButtonType.button,
-              disabled: busy,
-              onClick: onToggleRead,
-              [.text(item.isRead ? 'Mark unread' : 'Mark read')],
-            ),
-            button(
-              classes: 'eduma-notifications__text-btn eduma-notifications__text-btn--danger',
-              type: ButtonType.button,
-              disabled: busy,
-              onClick: onDelete,
-              [.text('Delete')],
-            ),
+            ]),
           ],
         ),
       ]),
