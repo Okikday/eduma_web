@@ -213,6 +213,8 @@ class MainHomePageState extends State<MainHomePage> {
       if (mounted) setState(() => _error = error.message);
     } on MainApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
+    } catch (error) {
+      if (mounted) setState(() => _error = '$error');
     } finally {
       if (mounted) setState(() => _loading = false);
     }

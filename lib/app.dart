@@ -1,3 +1,4 @@
+import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_router/jaspr_router.dart';
 
@@ -38,7 +39,7 @@ class App extends StatelessComponent {
   const App({super.key});
 
   @override
-  Component build(BuildContext context) => Component.fragment([
+  Component build(BuildContext context) => div(classes: 'eduma-app-root', [
     Router(
       routes: [
         Route(

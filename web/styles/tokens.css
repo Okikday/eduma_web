@@ -469,3 +469,7 @@ body {
 .eduma-iconsax {
   font-synthesis: none;
 }
+
+.eduma-app-root {
+  display: contents;
+}
