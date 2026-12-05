@@ -106,3 +106,32 @@ texts are retained in the package directories and `web/assets/licenses/`.
 ## Output
 
 The static build is written to `build/jaspr/`.
+
+## Deploy to Vercel (apptesting.eduma.com.ng)
+
+Vercel configuration lives in [`vercel.json`](vercel.json) with SPA rewrites, security/COOP headers for Google sign-in, and automated Dart SDK installation & release compilation via [`tool/vercel_install.sh`](tool/vercel_install.sh) and [`tool/vercel_build.sh`](tool/vercel_build.sh).
+
+### 1. Connect & deploy
+
+Import the `eduma_web` repository in Vercel (or run `npx vercel --prod` from the repository root). Vercel will automatically install Dart `3.13.7`, run `dart pub get --enforce-lockfile`, build release assets into `build/jaspr/`, and serve all routes via `index.html`.
+
+### 2. Custom domain (`apptesting.eduma.com.ng`)
+
+In **Vercel Project Settings -> Domains**, add `apptesting.eduma.com.ng` and create the DNS `CNAME` record for `apptesting` pointing to `cname.vercel-dns.com` (or the target shown in the Vercel dashboard).
+
+### 3. Environment variables
+
+Configure these Project Environment Variables in Vercel as needed:
+
+- `EDUMA_GOOGLE_WEB_CLIENT_ID` (or `WEB_CLIENT_ID`): Google OAuth Web Client ID for sign-in.
+- `EDUMA_API_BASE_URL` (optional): API base URL override (defaults to `https://eduma-backend1.onrender.com/api/v1`).
+- `EDUMA_FLUTTER_APP_URL` (optional): External Flutter web app fallback URL (defaults to `https://app.eduma.com.ng`).
+
+### 4. Origin allowlists
+
+Before signing in on `https://apptesting.eduma.com.ng`, add `https://apptesting.eduma.com.ng` to:
+
+1. **Google Cloud Console** -> OAuth Web Client -> **Authorized JavaScript origins**.
+2. **Eduma backend** -> CORS allowed origins (with credentials enabled for cookie/auth requests).
+
+> Note on embedded Flutter views: because `web/flutter/` is git-ignored, Git-triggered Vercel builds serve the Jaspr web app and hand off embedded Canvas/Notes/AI routes to `EDUMA_FLUTTER_APP_URL` unless `web/flutter/` is built before deploying (e.g., via CI or a prebuilt CLI deploy after running `sh tool/build_flutter_embed.sh`).

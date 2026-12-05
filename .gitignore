@@ -1,6 +1,8 @@
 .env
 .dart_tool/
 .fvm/
+.vercel
+.vercel_tools/
 build/
 web/flutter/
 .DS_Store
