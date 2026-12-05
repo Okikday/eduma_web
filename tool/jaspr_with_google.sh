@@ -65,4 +65,5 @@ else
   esac
 fi
 
-exec jaspr "$@" "--dart-define=EDUMA_GOOGLE_WEB_CLIENT_ID=$client_id"
+script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+exec sh "$script_dir/jaspr.sh" "$@" "--dart-define=EDUMA_GOOGLE_WEB_CLIENT_ID=$client_id"

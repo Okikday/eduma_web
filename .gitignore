@@ -1,5 +1,6 @@
 .env
 .dart_tool/
+.fvm/
 build/
 web/flutter/
 .DS_Store

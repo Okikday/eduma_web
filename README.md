@@ -9,8 +9,16 @@ Project conventions and the Flutter-to-Jaspr mapping are documented in
 ## Run locally
 
 ```sh
+sh tool/jaspr.sh serve
+```
+
+Or with Google sign-in enabled (reads `WEB_CLIENT_ID` from `.env`):
+
+```sh
 sh tool/jaspr_with_google.sh serve
 ```
+
+> Note: `eduma_web` is pinned to FVM Flutter `3.47.9` (Dart `3.13.7`) via [`.fvmrc`](.fvmrc) so `jaspr_builder 0.23.5` and `build_web_compilers 4.8.5` match `pubspec.lock` even when the system Dart SDK is `3.14.0+`. Using `sh tool/jaspr.sh` / `sh tool/jaspr_with_google.sh` automatically resolves that pinned Dart SDK and clears stale `.dart_tool/build_daemon` state before starting `build_runner`.
 
 The development server is available at `http://localhost:8080`.
 
