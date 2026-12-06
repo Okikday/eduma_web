@@ -63,6 +63,16 @@ class App extends StatelessComponent {
           ),
         ),
         Route(
+          path: '/dashboard',
+          title: 'Eduma Home',
+          builder: (context, state) => _screen(
+            state,
+            MainHomePage(
+              initialJoinCode: state.queryParams['join'] ?? '',
+            ),
+          ),
+        ),
+        Route(
           path: '/onboarding',
           title: 'Welcome to Eduma',
           builder: (context, state) => const OnboardingPage(),
