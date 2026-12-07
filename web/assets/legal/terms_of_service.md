@@ -37,6 +37,20 @@ Only upload or share content you have the right to use. Do not use the Service
 to violate another person's rights, distribute unlawful material, compromise
 accounts or systems, or interfere with the Service.
 
+Do not create, request, upload, store, or share pornography, sexually explicit
+material, explicit sexual images or videos, or sexualized nudity. Non-explicit
+anatomy, reproductive-health, and sexuality-education material is allowed when
+presented for a legitimate educational purpose. Child sexual abuse or
+exploitation material, grooming content, sexualized depictions of anyone under
+18 (including altered or AI-generated depictions), and intimate images shared
+without the depicted person's consent are prohibited.
+
+Do not threaten, praise, encourage, or instruct real-world violence or harm, or
+share graphic violence or gore to shock or glorify harm. Non-graphic academic,
+historical, or journalistic material and appropriately contextualized clinical
+or medical material are allowed. Graphic material must be lawful and reasonably
+necessary for legitimate study or clinical education.
+
 ## 4. AI and third-party features
 
 When you choose an AI feature, the prompt and the context or attachments you
