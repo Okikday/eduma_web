@@ -3,7 +3,7 @@
 }
 
 @media (max-width: 839px) {
-  .main-home__spaces:not(.is-searching) > .main-home__section-heading {
+  .main-home__spaces:not(.is-searching)>.main-home__section-heading {
     display: none;
   }
 }
@@ -145,7 +145,7 @@
   font-weight: 700;
 }
 
-.main-home__member-stack > :first-child {
+.main-home__member-stack> :first-child {
   margin-left: 0;
 }
 
@@ -221,8 +221,8 @@
     background 140ms ease;
 }
 
-.main-home__space-list-card-wrap:hover > .main-home__space-more,
-.main-home__space-list-card-wrap:focus-within > .main-home__space-more {
+.main-home__space-list-card-wrap:hover>.main-home__space-more,
+.main-home__space-list-card-wrap:focus-within>.main-home__space-more {
   opacity: 1;
   pointer-events: auto;
 }
@@ -236,6 +236,15 @@
 .main-home__space-more:focus-visible {
   outline: 3px solid rgb(75 36 210 / 36%);
   outline-offset: 2px;
+}
+
+@media (hover: none) {
+
+  .main-home__pinned-item>.main-home__space-more.is-pinned,
+  .main-home__space-list-card-wrap>.main-home__space-more {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .main-home__space-grid-card {
@@ -369,7 +378,7 @@
   right: 52px;
 }
 
-.main-home__space-grid-wrap > .main-home__space-more {
+.main-home__space-grid-wrap>.main-home__space-more {
   top: 10px;
   right: 10px;
   transform: none;
@@ -386,20 +395,20 @@
     background 140ms ease;
 }
 
-.main-home__space-grid-wrap:hover > .main-home__space-more,
-.main-home__space-grid-wrap:focus-within > .main-home__space-more {
+.main-home__space-grid-wrap:hover>.main-home__space-more,
+.main-home__space-grid-wrap:focus-within>.main-home__space-more {
   opacity: 1;
   pointer-events: auto;
   visibility: visible;
 }
 
-.main-home__space-grid-wrap > .main-home__space-more:hover {
+.main-home__space-grid-wrap>.main-home__space-more:hover {
   background: rgb(18 21 34 / 76%);
   color: #fff;
 }
 
 @media (hover: none) {
-  .main-home__space-grid-wrap > .main-home__space-more {
+  .main-home__space-grid-wrap>.main-home__space-more {
     opacity: 1;
     pointer-events: auto;
     visibility: visible;
@@ -522,7 +531,7 @@
   text-align: center;
 }
 
-.main-home__empty-state > .eduma-icon {
+.main-home__empty-state>.eduma-icon {
   color: var(--eduma-primary);
 }
 
@@ -801,7 +810,7 @@
   padding: 14px 16px 16px;
 }
 
-.main-home__context-menu-confirm > p {
+.main-home__context-menu-confirm>p {
   margin: 0 0 14px;
   color: var(--eduma-text-muted);
   font-size: 13px;

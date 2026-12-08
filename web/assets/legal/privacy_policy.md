@@ -10,7 +10,7 @@
 
 **Data controller / service provider:** Eduma, operating Eduma
 
-**Contact:** [support@eduma.com.ng](mailto:edumahelp@gmail.com)
+**Contact:** [support@eduma.com.ng](mailto:support@eduma.com.ng) · [supporteduma@gmail.com](mailto:supporteduma@gmail.com) · [edumahelp@gmail.com](mailto:edumahelp@gmail.com)
 
 ## 1. Information Eduma handles
 
@@ -84,7 +84,7 @@ absolute security.
 You can manage push notifications, Google Drive/WhatsApp links, and certain
 preferences in the app; disconnecting an integration stops future access where
 supported. You can request access, correction, export, or deletion by using
-available account controls or contacting [support@eduma.com.ng](mailto:support@eduma.com.ng).
+available account controls or contacting [support@eduma.com.ng](mailto:support@eduma.com.ng), [supporteduma@gmail.com](mailto:supporteduma@gmail.com), or [edumahelp@gmail.com](mailto:edumahelp@gmail.com).
 Rights and response times depend on where you live. **Eduma**
 
 ## 6. Children, international transfers, and changes

@@ -13,6 +13,29 @@ double pointerClientY(web.MouseEvent event) => (event as JSObject).getProperty<J
 /// `closedby="any"` light-dismiss fallback for browsers lacking native `closedBy`.
 abstract final class WebDialogHelper {
   static final _boundFallbacks = Expando<bool>('edumaDialogLightDismiss');
+  static bool _viewportMetricsInstalled = false;
+
+  static void installViewportMetrics() {
+    if (_viewportMetricsInstalled) return;
+    _viewportMetricsInstalled = true;
+
+    void update() {
+      final viewport = web.window.visualViewport;
+      final root = web.document.documentElement;
+      if (root == null) return;
+      final style = (root as web.HTMLElement).style;
+      style.setProperty('--eduma-visual-viewport-top', '${viewport?.offsetTop ?? 0}px');
+      style.setProperty('--eduma-visual-viewport-left', '${viewport?.offsetLeft ?? 0}px');
+      style.setProperty('--eduma-visual-viewport-height', '${viewport?.height ?? web.window.innerHeight}px');
+      style.setProperty('--eduma-visual-viewport-width', '${viewport?.width ?? web.window.innerWidth}px');
+    }
+
+    final listener = ((web.Event _) => update()).toJS;
+    web.window.visualViewport?.addEventListener('resize', listener);
+    web.window.visualViewport?.addEventListener('scroll', listener);
+    web.window.addEventListener('resize', listener);
+    update();
+  }
 
   static web.HTMLDialogElement? dialogById(String id) {
     final element = web.document.getElementById(id);
@@ -29,6 +52,7 @@ abstract final class WebDialogHelper {
   static Map<String, String> openAttr(bool open) => {if (open) 'open': ''};
 
   static void syncOpen(String id, bool shouldBeOpen) {
+    installViewportMetrics();
     final dialog = dialogById(id);
     if (dialog == null) return;
     _installLightDismissFallback(dialog);

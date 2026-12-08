@@ -9,7 +9,7 @@
 
 **Service provider:** Eduma, operating Eduma
 
-**Support:** [support@eduma.com.ng](mailto:support@eduma.com.ng)
+**Support:** [support@eduma.com.ng](mailto:support@eduma.com.ng) · [supporteduma@gmail.com](mailto:supporteduma@gmail.com) · [edumahelp@gmail.com](mailto:edumahelp@gmail.com)
 
 ## 1. Purchases and billing
 
@@ -28,7 +28,7 @@ refund a payment.
 
 ## 3. Refund requests
 
-Contact [support@eduma.com.ng](mailto:support@eduma.com.ng) with the account email,
+Contact [support@eduma.com.ng](mailto:support@eduma.com.ng), [supporteduma@gmail.com](mailto:supporteduma@gmail.com), or [edumahelp@gmail.com](mailto:edumahelp@gmail.com) with the account email,
 transaction reference, purchase date, and reason for the request. Do not send
 full card numbers or security codes. If a marketplace or payment provider
 processed the transaction, you may need to request the refund through that
@@ -40,4 +40,4 @@ requires.
 
 ## 4. Contact
 
-For billing questions, email [support@eduma.com.ng](mailto:support@eduma.com.ng).
+For billing questions, email [support@eduma.com.ng](mailto:support@eduma.com.ng), [supporteduma@gmail.com](mailto:supporteduma@gmail.com), or [edumahelp@gmail.com](mailto:edumahelp@gmail.com).

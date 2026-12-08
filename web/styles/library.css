@@ -332,6 +332,67 @@
   gap: 14px;
 }
 
+.eduma-library__skeleton-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 0 6px;
+}
+
+.eduma-library__skeleton-cover {
+  width: 100%;
+  aspect-ratio: 0.78;
+  border-radius: 13px;
+}
+
+.eduma-library__skeleton-divider {
+  height: 1px;
+  margin: 8px 6px 0;
+  background: var(--eduma-divider);
+}
+
+.eduma-library__skeleton-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 4px 0;
+}
+
+.eduma-library__skeleton-line,
+.eduma-library__skeleton-cover {
+  background: linear-gradient(100deg, var(--eduma-skeleton-bg) 20%, var(--eduma-skeleton-shine) 40%, var(--eduma-skeleton-bg) 60%);
+  background-size: 200% 100%;
+  animation: eduma-library-loading 1.35s ease-in-out infinite;
+}
+
+.eduma-library__skeleton-line {
+  height: 12px;
+  border-radius: 6px;
+}
+
+.eduma-library__skeleton-line--title {
+  width: 82%;
+}
+
+.eduma-library__skeleton-line--author {
+  width: 56%;
+  height: 10px;
+}
+
+@keyframes eduma-library-loading {
+  to {
+    background-position-x: -200%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .eduma-library__skeleton-line,
+  .eduma-library__skeleton-cover {
+    animation: none;
+  }
+}
+
 @container (min-width: 191px) {
   .eduma-library__grid:not(.is-wide) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -607,11 +668,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--eduma-fallback-tint, var(--eduma-primary)) 8%, #ffffff) 0%,
-    #ffffff 12%
-  );
+  background: linear-gradient(90deg,
+      color-mix(in srgb, var(--eduma-fallback-tint, var(--eduma-primary)) 8%, #ffffff) 0%,
+      #ffffff 12%);
 }
 
 .eduma-library__fallback-logo {

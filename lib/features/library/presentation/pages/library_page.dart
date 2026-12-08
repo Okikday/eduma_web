@@ -471,7 +471,31 @@ class _LibraryPageState extends State<LibraryPage> {
               unawaited(AppPrefsSync.instance.setString(AppPrefsSync.libraryCardStyleKey, style.name));
             },
           ),
-          if (visibleDocs.isEmpty && !_loading)
+          if (_loading && visibleDocs.isEmpty)
+            div(
+              classes: 'eduma-library__grid eduma-library__grid--loading',
+              attributes: {
+                'role': 'status',
+                'aria-label': 'Loading library documents',
+                'aria-busy': 'true',
+              },
+              [
+                for (var index = 0; index < 8; index++)
+                  div(
+                    classes: 'eduma-library__skeleton-card',
+                    attributes: {'aria-hidden': 'true'},
+                    [
+                      div(classes: 'eduma-library__skeleton-cover', []),
+                      span(classes: 'eduma-library__skeleton-divider', []),
+                      div(classes: 'eduma-library__skeleton-caption', [
+                        span(classes: 'eduma-library__skeleton-line eduma-library__skeleton-line--title', []),
+                        span(classes: 'eduma-library__skeleton-line eduma-library__skeleton-line--author', []),
+                      ]),
+                    ],
+                  ),
+              ],
+            )
+          else if (visibleDocs.isEmpty && !_loading)
             appFeatureStateCard(
               icon: .book,
               title: _query.trim().isEmpty ? 'No documents available yet' : 'No matching documents',

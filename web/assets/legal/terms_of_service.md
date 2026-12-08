@@ -7,7 +7,7 @@
 
 **Service provider:** Eduma, operating Eduma
 
-**Contact:** [support@eduma.com.ng](mailto:support@eduma.com.ng)
+**Contact:** [support@eduma.com.ng](mailto:support@eduma.com.ng) · [supporteduma@gmail.com](mailto:supporteduma@gmail.com) · [edumahelp@gmail.com](mailto:edumahelp@gmail.com)
 
 ## 1. Agreement and eligibility
 
@@ -97,4 +97,4 @@ rights or remedies that cannot legally be excluded. **Eduma**
 
 We may update these Terms. The current version and its version identifier are
 available from the Service; material changes should be communicated before
-they take effect where required. Questions or complaints: [support@eduma.com.ng](mailto:support@eduma.com.ng).
+they take effect where required. Questions or complaints: [support@eduma.com.ng](mailto:support@eduma.com.ng), [supporteduma@gmail.com](mailto:supporteduma@gmail.com), or [edumahelp@gmail.com](mailto:edumahelp@gmail.com).
